@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renta fija Argentina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: terminal de mesa de dinero, sobria, números primero
+   IDEA: la pizarra de curvas de un trader de bonos
+   PICTURE: curva soberana TIR vs duración, grande, con tickers rotulados
+   COLOUR and TYPE: mar profundo #0a2540, cielo #8fd3ff, blanco, rosa señal #ff5c8a; Hanken Grotesk
+   LAYOUT: tres franjas en un eje: curva (alta), tabla, ficha/pesos */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--bg3:#143a63;--ink:#ffffff;--mute:#a9c3dd;--sky:#8fd3ff;--pink:#ff5c8a;--line:#2a527d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-weight:600;font-size:24px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+input:focus,select:focus,textarea:focus,button:focus{outline:2px solid var(--sky);outline-offset:1px}
+button{cursor:pointer;background:var(--sky);color:#0a2540;font-weight:600;border:0}
+button.ghost{background:transparent;color:var(--sky);border:1px solid var(--sky)}
+.fig{position:relative;min-height:420px;background:var(--bg2);border-radius:14px;margin-top:20px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:400}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover,tr.sel{background:var(--bg3)}
+td input{width:96px;min-height:36px;padding:5px 8px;text-align:right}
+.tk{font-weight:700}
+.pos{color:var(--sky)}.neg{color:var(--pink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.card{background:var(--bg2);border-radius:14px;padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0 16px}
+.kpi{background:var(--bg3);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:24px;font-weight:600;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--bg3);color:var(--mute)}
+.warn{color:var(--pink)}
+.strip2{background:var(--bg2)}
+textarea{width:100%;min-height:120px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;display:flex;align-items:center}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.fig{min-height:340px}}
+</style>
+</head>
+<body>
+
+<section class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Renta fija Argentina</h1>
+    <p class="mute">Curva soberana en dólares, fichas con flujo de fondos y calculadora de letras en pesos. Hacé clic en un bono para ver su ficha.</p>
+   </div>
+   <div class="ctl">
+    <label>Fecha de liquidación<input type="date" id="liq"></label>
+    <label>Ley<select id="ley"><option value="all">Ambas</option><option value="NY">Globales (NY)</option><option value="AR">Bonares (AR)</option></select></label>
+   </div>
+  </div>
+  <p class="small warn" id="srcNote"></p>
+  <div class="fig" id="fig"><svg id="curve" role="img" aria-label="Curva TIR versus duración modificada"></svg></div>
+ </div>
+</section>
+
+<section class="band strip2">
+ <div class="wrap">
+  <h2>Soberanos hard dollar</h2>
+  <p class="small mute">Precio por cada 100 VN originales (precio sucio, como cotiza en BYMA). TIR efectiva anual.</p>
+  <div class="scroll">
+   <table id="tbl">
+    <thead><tr><th>Ticker</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Valor técnico</th><th>Cupón corrido</th><th>Residual</th><th>Cupón actual</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
+    <tbody></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid">
+  <div class="card">
+   <h2 id="fTitle">Ficha</h2>
+   <div class="kpis" id="fKpis"></div>
+   <div class="ctl" style="margin-bottom:12px">
+    <label><span id="mLbl">Monto a invertir (USD)</span><input type="number" id="monto" value="1000" min="0" step="100"></label>
+   </div>
+   <p class="small mute" id="fNominal"></p>
+   <div class="scroll"><table id="flows"><thead><tr><th>Fecha</th><th>Interés</th><th>Amortización</th><th>Total c/100 VN</th><th>Residual</th><th id="cobH">Cobrás (USD)</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="card">
+   <h2>Letras y bonos en pesos</h2>
+   <p class="small mute">Hacé clic en una letra para ver su flujo y cuánto cobrás. LECAP y BONCAP: cargá el pago final cada 100 VN (está en el prospecto o en la ficha de IOL) y el precio. Calcula TNA, TEM y TIREA.</p>
+   <div class="scroll"><table id="pesos"><thead><tr><th>Ticker</th><th>Vence</th><th>Pago final</th><th>Precio $</th><th>Días</th><th>TNA</th><th>TEM</th><th>TIREA</th></tr></thead><tbody></tbody></table></div>
+   <h2 style="margin-top:24px">Próximos a sumar</h2>
+   <div id="pend"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band strip2">
+ <div class="wrap">
+  <h2>Pegar precios</h2>
+  <p class="small mute">Un papel por línea: ticker y precio, separados por espacio, tab o punto y coma. Ejemplo: <code>GD30 61,20</code>. Sirve copiar desde una planilla.</p>
+  <textarea id="paste" placeholder="GD30 61,20&#10;AL30 59,80&#10;S16F7 108,45"></textarea>
+  <div class="ctl" style="margin-top:10px"><button id="apply">Actualizar precios</button><button class="ghost" id="reset">Volver a precios publicados</button><span class="small mute" id="pasteMsg"></span></div>
+  <details>
+   <summary>Supuestos y fuentes del prototipo</summary>
+   <ul class="small mute">
+    <li>Flujos de los Bonares y Globales 2029–2046 según las condiciones del canje 2020 (cupones step-up, pagos 9/1 y 9/7). TIR contrastadas con pantalla de mercado del 30/11/2026: coinciden en los 11 bonos.</li><li>Pago final de T15E7 confirmado; el de T30A7, T31Y7 y T30J7 está estimado desde la TIR publicada (marca est.).</li>
+    <li>Cupón corrido en base 30/360. TIR efectiva anual en base actual/365. Duración modificada = Macaulay / (1 + TIR).</li>
+    <li>La fecha de liquidación por defecto es el próximo día hábil (no contempla feriados).</li>
+    <li>Próximo paso: conectar precios automáticos con la API de IOL.</li>
+   </ul>
+  </details>
+ </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const D=(y,m,d)=>new Date(Date.UTC(y,m-1,d));
+const fmtD=d=>d.toLocaleDateString('es-AR',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
+const n2=(v,d=2)=>isFinite(v)?v.toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const pct=(v,d=2)=>isFinite(v)?n2(v*100,d)+'%':'–';
+const parseNum=s=>{s=String(s).trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)};
+
+/* ---- definición de soberanos (canje 2020) ---- */
+function semi(y1,m1,y2,m2){const o=[];let y=y1,m=m1;while(y<y2||(y===y2&&m<=m2)){o.push(D(y,m,9));if(m===1)m=7;else{m=1;y++}}return o}
+function evenAmort(y1,m1,y2,m2){const ds=semi(y1,m1,y2,m2);return ds.map(d=>[d,100/ds.length])}
+const STEP={
+ '29':[[D(2020,9,4),1]],
+ '30':[[D(2020,9,4),.125],[D(2021,7,9),.5],[D(2023,7,9),.75],[D(2027,7,9),1.75]],
+ '35':[[D(2020,9,4),.125],[D(2021,7,9),1.125],[D(2022,7,9),1.5],[D(2023,7,9),3.625],[D(2024,7,9),4.125],[D(2027,7,9),4.75],[D(2028,7,9),5]],
+ '38':[[D(2020,9,4),.125],[D(2021,7,9),2],[D(2022,7,9),3.875],[D(2023,7,9),4.25],[D(2024,7,9),5]],
+ '41':[[D(2020,9,4),.125],[D(2021,7,9),2.5],[D(2022,7,9),3.5],[D(2029,7,9),4.875]],
+ '46':[[D(2020,9,4),.125],[D(2021,7,9),1.125],[D(2022,7,9),1.5],[D(2023,7,9),3.625],[D(2024,7,9),4.125],[D(2027,7,9),4.375],[D(2028,7,9),5]]
+};
+const AMORT={
+ '29':evenAmort(2025,1,2029,7),
+ '30':[[D(2024,7,9),4],...semi(2025,1,2030,7).map(d=>[d,8])],
+ '35':evenAmort(2031,1,2035,7),
+ '38':evenAmort(2027,7,2038,1),
+ '41':evenAmort(2028,1,2041,7),
+ '46':evenAmort(2025,1,2046,7)
+};
+const MAT={'29':D(2029,7,9),'30':D(2030,7,9),'35':D(2035,7,9),'38':D(2038,1,9),'41':D(2041,7,9),'46':D(2046,7,9)};
+function rateAt(k,start){let r=STEP[k][0][1];for(const [d,v] of STEP[k])if(start>=d)r=v;return r}
+function buildFlows(k){
+ const dates=semi(2021,7,MAT[k].getUTCFullYear(),MAT[k].getUTCMonth()+1);
+ let res=100,prev=D(2021,1,9),out=[];
+ for(const d of dates){
+  const r=rateAt(k,prev)/100, cup=res*r/2;
+  const am=(AMORT[k].find(a=>+a[0]===+d)||[0,0])[1];
+  res=Math.max(0,res-am);
+  out.push({d,start:prev,rate:r,cup,am,tot:cup+am,res});
+  prev=d;
+ }
+ return out;
+}
+let PX_FECHA='30/11/2026 15:30',LIVE=false;
+const SAMPLE={GD29:52.41,AL29:51.42,GD30:51.62,AL30:49.83,GD35:67.16,AL35:63.64,GD38:72.13,AE38:66.51,GD41:63.42,AL41:59.83,GD46:59.75};
+const BONDS=[];
+for(const k of ['29','30','35','38','41','46']){
+ const fl=buildFlows(k);
+ BONDS.push({t:'GD'+k,ley:'NY',k,fl});
+ if(k!=='46')BONDS.push({t:(k==='38'?'AE':'AL')+k,ley:'AR',k,fl});
+}
+const PESOS=[
+ {t:'T15E7',tipo:'BONCAP',v:D(2027,1,15),f:161.104,p:156.65},
+ {t:'S16F7',tipo:'LECAP',v:D(2027,2,16)},
+ {t:'T30A7',tipo:'BONCAP',v:D(2027,4,30),f:157.33,p:140.98,est:1},
+ {t:'T31Y7',tipo:'BONCAP',v:D(2027,5,31),f:151.58,p:132.282,est:1},
+ {t:'T30J7',tipo:'BONCAP',v:D(2027,6,30),f:156.06,p:132.8,est:1},
+ {t:'S16L7',tipo:'LECAP',v:D(2027,7,16)}
+];
+const PEND=[
+ ['Bonares nuevos','AO27, AO28, AN29 y AO29: faltan cupón, fechas de pago y amortización del prospecto.'],
+ ['ONs energéticas','Pampa MGCR (7,75%, 2037), Vista VSCV (8,5%, 2033), YPF: faltan fechas de pago y amortización del prospecto.'],
+ ['Bonos CER','TZXD6, TZXM7, TZX27, TZXD7, TX28, TZX28, TX31, DIP0 y las LECER: falta conectar el índice CER del BCRA para calcular su TIR real.'],
+ ['Calificaciones','Se cargan a mano desde FIX / Moody\'s Local / S&P.']
+];
+
+/* ---- estado ---- */
+let prices={},vf={},pp={},sel='GD30';
+try{const s=JSON.parse(localStorage.getItem('rf_state')||'{}');prices=s.prices||{};vf=s.vf||{};pp=s.pp||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('rf_state',JSON.stringify({prices,vf,pp}))}catch(e){}};
+const priceOf=t=>prices[t]??SAMPLE[t];
+function nextBiz(d){d=new Date(d);do{d.setUTCDate(d.getUTCDate()+1)}while([0,6].includes(d.getUTCDay()));return d}
+const now=new Date();const today=D(now.getFullYear(),now.getMonth()+1,now.getDate());
+$('#liq').value=nextBiz(today).toISOString().slice(0,10);
+const liq=()=>{const v=$('#liq').value.split('-').map(Number);return D(v[0],v[1],v[2])};
+
+/* ---- cálculos ---- */
+const d360=(a,b)=>{let d1=Math.min(a.getUTCDate(),30),d2=b.getUTCDate();if(d1===30&&d2===31)d2=30;return (b.getUTCFullYear()-a.getUTCFullYear())*360+(b.getUTCMonth()-a.getUTCMonth())*30+(d2-d1)};
+function analyze(b,P,s){
+ const fut=b.fl.filter(f=>f.d>s);
+ if(!fut.length||!(P>0))return null;
+ const cur=fut[0];const resNow=cur.res+cur.am;
+ const acc=resNow*cur.rate*d360(cur.start,s)/360;
+ const vt=resNow+acc;
+ const cfs=fut.map(f=>({t:(f.d-s)/864e5/365,c:f.tot}));
+ const pv=r=>cfs.reduce((a,x)=>a+x.c/Math.pow(1+r,x.t),0);
+ let lo=-.5,hi=3;for(let i=0;i<120;i++){const m=(lo+hi)/2;if(pv(m)>P)lo=m;else hi=m}
+ const y=(lo+hi)/2;
+ const mac=cfs.reduce((a,x)=>a+x.t*x.c/Math.pow(1+y,x.t),0)/P;
+ return{y,md:mac/(1+y),par:P/vt,vt,acc,res:resNow,rate:cur.rate,next:cur,fut,cy:resNow*cur.rate/P};
+}
+
+/* ---- render tabla ---- */
+function visible(){const l=$('#ley').value;return BONDS.filter(b=>l==='all'||b.ley===l)}
+function renderTable(){
+ const s=liq();
+ $('#tbl tbody').innerHTML=visible().map(b=>{
+  const a=analyze(b,priceOf(b.t),s);b.a=a;
+  return `<tr data-t="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t} <span class="tag">${b.ley}</span></td>
+  <td><input inputmode="decimal" data-p="${b.t}" value="${n2(priceOf(b.t))}" aria-label="Precio ${b.t}"></td>
+  <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td>
+  <td>${a?n2(a.vt):'–'}</td><td>${a?n2(a.acc,3):'–'}</td><td>${a?n2(a.res):'–'}</td><td>${a?pct(a.rate,3):'–'}</td>
+  <td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.k])}</td></tr>`}).join('');
+ const src=Object.keys(prices).length?`Algunos precios cargados por vos; el resto son del ${PX_FECHA}.`:LIVE?`Precios D (dólar MEP) de IOL, actualizados el ${PX_FECHA}. Se actualizan cada 15 minutos durante la rueda.`:`Precios D (dólar MEP) del ${PX_FECHA}.`;
+ $('#srcNote').textContent=src;
+}
+
+/* ---- curva ---- */
+const svg=$('#curve');
+function drawCurve(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const pts=visible().filter(b=>b.a);
+ if(!pts.length){svg.innerHTML='';return}
+ const m={l:56,r:120,t:28,b:48};
+ const xs=pts.map(p=>p.a.md),ys=pts.map(p=>p.a.y*100);
+ const x0=0,x1=Math.ceil(Math.max(...xs)+1);
+ const y0=Math.floor(Math.min(...ys)-1),y1=Math.ceil(Math.max(...ys)+1);
+ const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+ const small=W<520;let g='';
+ for(let v=y0;v<=y1;v++){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a527d"/>`;if(!small||v%2===0)g+=`<text x="${m.l-10}" y="${Y(v)+4}" fill="#a9c3dd" font-size="13" text-anchor="end">${v}%</text>`}
+ for(let v=0;v<=x1;v+=small?2:1)g+=`<text x="${X(v)}" y="${H-m.b+20}" fill="#a9c3dd" font-size="13" text-anchor="middle">${v}</text>`;
+ g+=`<text x="${(W-m.r+m.l)/2}" y="${H-8}" fill="#a9c3dd" font-size="13" text-anchor="middle">Duración modificada (años)</text>`;
+ g+=`<text x="${m.l}" y="16" fill="#a9c3dd" font-size="13">TIR</text>`;
+ const boxes=[],labels=[];
+ const hit=(b)=>boxes.some(o=>b.x<o.x+o.w&&b.x+b.w>o.x&&b.y<o.y+o.h&&b.y+b.h>o.y);
+ const place=(txt,cx,cy,w,pref,col,bold,anchorLeft)=>{
+  const offs=pref==='up'?[[0,-12],[0,22],[0,-28],[0,38],[36,5],[-36,5]]:[[0,22],[0,-12],[0,38],[0,-28],[36,5],[-36,5]];
+  for(const [dx,dy] of offs){const x=anchorLeft?cx+10+dx:cx+dx-w/2,b={x,y:cy+dy-12,w,h:15};
+   if(!hit(b)&&x>m.l-4&&x+w<W-4){boxes.push(b);labels.push(`<text x="${x}" y="${cy+dy}" fill="${col}" font-size="13"${bold?' font-weight="600"':''}>${txt}</text>`);return}}
+ };
+ const series=[['NY','#8fd3ff','Globales (NY)'],['AR','#ff5c8a','Bonares (AR)']];
+ for(const p of pts)boxes.push({x:X(p.a.md)-6,y:Y(p.a.y*100)-6,w:12,h:12});
+ for(const [ley,col] of series){
+  const s=pts.filter(p=>p.ley===ley).sort((a,b)=>a.a.md-b.a.md);if(!s.length)continue;
+  g+=`<polyline fill="none" stroke="${col}" stroke-width="2" opacity=".55" points="${s.map(p=>X(p.a.md)+','+Y(p.a.y*100)).join(' ')}"/>`;
+  for(const p of s){const cx=X(p.a.md),cy=Y(p.a.y*100);
+   g+=`<circle cx="${cx}" cy="${cy}" r="${p.t===sel?7:5}" fill="${col}" stroke="#0a2540" stroke-width="2" data-t="${p.t}" style="cursor:pointer"/>`;
+   if(!small||p.t===sel)place(p.t,cx,cy,p.t.length*8.5,ley==='NY'?'up':'down','#fff')}
+ }
+ for(const [ley,col,name] of series){const s=pts.filter(p=>p.ley===ley).sort((a,b)=>a.a.md-b.a.md);if(!s.length)continue;
+  const l=s[s.length-1];place(name,X(l.a.md),Y(l.a.y*100),name.length*7.6,ley==='NY'?'down':'up',col,1,1)}
+ svg.innerHTML=g+labels.join('');
+}
+const ro=new ResizeObserver(drawCurve);ro.observe(svg);
+
+/* ---- ficha ---- */
+let mUSD=1000,mARS=1000000,curCur='USD';
+const kp=arr=>arr.map(([k,v])=>`<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join('');
+function setCur(c){if(c===curCur)return;curCur=c;$('#monto').value=c==='USD'?mUSD:mARS;$('#monto').step=c==='USD'?100:100000;$('#mLbl').textContent=`Monto a invertir (${c==='USD'?'USD':'$'})`;$('#cobH').textContent=`Cobrás (${c==='USD'?'USD':'$'})`}
+function renderFichaPesos(q){
+ setCur('ARS');const s=liq(),F=vf[q.t]??q.f,P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5);
+ $('#fTitle').textContent=`Ficha ${q.t} · ${q.tipo} tasa fija en pesos`;
+ if(!(F>0&&P>0&&d>0)){$('#fKpis').innerHTML='';$('#fNominal').textContent=!(F>0)?'Falta el pago final de esta letra: cargalo en la tabla de pesos para ver su flujo.':(!(P>0)?'Falta el precio de esta letra.':'La letra ya venció para esta fecha de liquidación.');$('#flows tbody').innerHTML='';return}
+ const g=F/P;
+ $('#fKpis').innerHTML=kp([['TIREA',pct(Math.pow(g,365/d)-1)],['TEM',pct(Math.pow(g,30/d)-1)],['TNA',pct((g-1)*365/d)],['Días al vencimiento',d],['Precio',n2(P,3)],['Pago final',n2(F,3)]]);
+ const monto=Math.max(0,parseNum($('#monto').value)||0);const vn=monto/P*100,c=F*vn/100;
+ $('#fNominal').textContent=`Con $ ${n2(monto,0)} comprás unos ${n2(vn,0)} VN. Al vencimiento cobrás $ ${n2(c,0)}: ganás $ ${n2(c-monto,0)} (${pct(g-1)} en ${d} días), antes de comisiones.`;
+ $('#flows tbody').innerHTML=`<tr><td>${fmtD(q.v)}</td><td>${n2(F-100,3)}</td><td>100,000</td><td>${n2(F,3)}</td><td>0,00</td><td>${n2(c)}</td></tr><tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(c)}</td></tr>`;
+}
+function renderFicha(){
+ const q=PESOS.find(x=>x.t===sel);if(q)return renderFichaPesos(q);
+ setCur('USD');
+ const b=BONDS.find(x=>x.t===sel);const a=b&&analyze(b,priceOf(b.t),liq());
+ $('#fTitle').textContent=b?`Ficha ${b.t} · ley ${b.ley==='NY'?'Nueva York':'argentina'}`:'Ficha';
+ if(!a){$('#fKpis').innerHTML='';$('#flows tbody').innerHTML='';return}
+ $('#fKpis').innerHTML=kp([['TIR',pct(a.y)],['Dur. modificada',n2(a.md)],['Paridad',pct(a.par,1)],['Current yield',pct(a.cy)],['Precio',n2(priceOf(b.t))],['Vence',fmtD(MAT[b.k])]]);
+ const monto=Math.max(0,parseNum($('#monto').value)||0);const vn=monto/priceOf(b.t)*100;
+ $('#fNominal').textContent=`Con USD ${n2(monto,0)} comprás unos ${n2(vn,0)} VN. Los cobros de abajo son para ese monto.`;
+ let tot=0;
+ $('#flows tbody').innerHTML=a.fut.map(f=>{const c=f.tot*vn/100;tot+=c;return `<tr><td>${fmtD(f.d)}</td><td>${n2(f.cup,3)}</td><td>${n2(f.am,3)}</td><td>${n2(f.tot,3)}</td><td>${n2(f.res)}</td><td>${n2(c)}</td></tr>`}).join('')+`<tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(tot)}</td></tr>`;
+}
+
+/* ---- pesos ---- */
+function renderPesos(){
+ const s=liq();
+ $('#pesos tbody').innerHTML=PESOS.map(p=>{
+  const d=Math.round((p.v-s)/864e5),F=vf[p.t]??p.f,P=pp[p.t]??p.p;let r=['–','–','–'];
+  if(F>0&&P>0&&d>0){const g=F/P;r=[pct((g-1)*365/d),pct(Math.pow(g,30/d)-1),pct(Math.pow(g,365/d)-1)]}
+  return `<tr data-pt="${p.t}" class="${p.t===sel?'sel':''}"><td class="tk">${p.t} <span class="tag">${p.tipo}</span>${p.est&&!vf[p.t]?' <span class="tag" title="Pago final estimado desde la TIR publicada; confirmar con prospecto">est.</span>':''}</td><td>${fmtD(p.v)}</td>
+  <td><input inputmode="decimal" data-vf="${p.t}" value="${F?n2(F,3):''}" placeholder="completar" aria-label="Pago final ${p.t}"></td>
+  <td><input inputmode="decimal" data-pp="${p.t}" value="${P?n2(P,3):''}" placeholder="precio" aria-label="Precio ${p.t}"></td>
+  <td>${d}</td><td>${r[0]}</td><td class="pos">${r[1]}</td><td>${r[2]}</td></tr>`}).join('');
+ $('#pend').innerHTML=PEND.map(([a,b])=>`<p class="small"><b>${esc(a)}.</b> <span class="mute">${esc(b)}</span></p>`).join('');
+}
+
+function all(){renderTable();drawCurve();renderFicha();renderPesos()}
+
+/* ---- eventos ---- */
+$('#tbl').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-t]');if(tr){sel=tr.dataset.t;all()}});
+$('#pesos').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-pt]');if(tr){sel=tr.dataset.pt;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
+svg.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){sel=t;all()}});
+document.addEventListener('change',e=>{
+ const el=e.target,v=parseNum(el.value);
+ if(el.dataset.p){if(v>0)prices[el.dataset.p]=v;save();all()}
+ else if(el.dataset.vf){if(v>0)vf[el.dataset.vf]=v;else delete vf[el.dataset.vf];save();renderPesos();renderFicha()}
+ else if(el.dataset.pp){if(v>0)pp[el.dataset.pp]=v;else delete pp[el.dataset.pp];save();renderPesos();renderFicha()}
+});
+$('#liq').addEventListener('change',all);$('#ley').addEventListener('change',all);$('#monto').addEventListener('input',()=>{const v=parseNum($('#monto').value)||0;if(curCur==='USD')mUSD=v;else mARS=v;renderFicha()});
+$('#apply').addEventListener('click',()=>{
+ let ok=0,bad=[];
+ for(const line of $('#paste').value.split(/\n/)){
+  const m=line.trim().match(/^([A-Za-z0-9]+)[\s;\t]+([\d.,]+)/);if(!m)continue;
+  const t=m[1].toUpperCase(),v=parseNum(m[2]);
+  if(!(v>0)){bad.push(t);continue}
+  if(BONDS.some(b=>b.t===t)){prices[t]=v;ok++}else if(PESOS.some(p=>p.t===t)){pp[t]=v;ok++}else bad.push(t);
+ }
+ save();all();$('#pasteMsg').textContent=`${ok} precios actualizados`+(bad.length?`. No reconocidos: ${bad.join(', ')}`:'');
+});
+$('#reset').addEventListener('click',()=>{prices={};save();all();$('#pasteMsg').textContent='Precios de soberanos vueltos a los publicados.'});
+
+all();
+fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+ if(!j)return;
+ for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
+ for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t);if(q&&v>0)q.p=+v}
+ if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
+}).catch(()=>{});
+setInterval(()=>{if(LIVE)location.reload()},15*60*1000);
+}
+</script>
+</body>
+</html>
