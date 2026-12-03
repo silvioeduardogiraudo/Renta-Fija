@@ -94,7 +94,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
    <h2 id="fTitle">Ficha</h2>
    <div class="kpis" id="fKpis"></div>
    <div class="ctl" style="margin-bottom:12px">
-    <label><span id="mLbl">Monto a invertir (USD)</span><input type="number" id="monto" value="1000" min="0" step="100"></label>
+    <label>Calcular por<select id="modo"><option value="monto">Dinero disponible</option><option value="vn">Nominales en cartera</option></select></label>
+    <label><span id="mLbl">Dinero disponible (USD)</span><input type="number" id="monto" value="1000" min="0" step="100"></label>
+    <label>Comisión (%)<input inputmode="decimal" id="com" value="0,6" style="width:90px"></label>
    </div>
    <p class="small mute" id="fNominal"></p>
    <div class="scroll"><table id="flows"><thead><tr><th>Fecha</th><th>Interés</th><th>Amortización</th><th>Total c/100 VN</th><th>Residual</th><th id="cobH">Cobrás (USD)</th></tr></thead><tbody></tbody></table></div>
@@ -273,30 +275,42 @@ function drawCurve(){
 const ro=new ResizeObserver(drawCurve);ro.observe(svg);
 
 /* ---- ficha ---- */
-let mUSD=1000,mARS=1000000,curCur='USD';
+const VAL={USD:{monto:1000,vn:1000},ARS:{monto:1000000,vn:1000000}};let curCur='USD';
 const kp=arr=>arr.map(([k,v])=>`<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join('');
-function setCur(c){if(c===curCur)return;curCur=c;$('#monto').value=c==='USD'?mUSD:mARS;$('#monto').step=c==='USD'?100:100000;$('#mLbl').textContent=`Monto a invertir (${c==='USD'?'USD':'$'})`;$('#cobH').textContent=`Cobrás (${c==='USD'?'USD':'$'})`}
+const modo=()=>$('#modo').value;
+const comK=()=>Math.max(0,parseNum($('#com').value)||0)/100;
+const sym=()=>curCur==='USD'?'USD':'$';
+function syncInput(){const m=modo();$('#monto').value=VAL[curCur][m];$('#monto').step=m==='vn'?100:(curCur==='USD'?100:100000);$('#mLbl').textContent=m==='vn'?'Nominales (VN) en cartera':`Dinero disponible (${sym()})`;$('#cobH').textContent=`Cobrás (${sym()})`}
+function setCur(c){if(c===curCur)return;curCur=c;syncInput()}
+/* cantidad de VN, inversión total y comisión según el modo */
+function qty(P){const k=comK(),v=Math.max(0,parseNum($('#monto').value)||0);
+ if(modo()==='vn'){const base=v*P/100,com=base*k;return{vn:v,inv:base+com,com}}
+ const vn=v/(P*(1+k))*100;return{vn,inv:v,com:v-v/(1+k)}}
+function resumen(q,cobro){const s=sym(),k=n2(comK()*100,2);
+ const a=modo()==='vn'?`Con ${n2(q.vn,0)} VN en cartera. Comprarlos hoy costaría ${s} ${n2(q.inv)} (incluye ${k}% de comisión: ${s} ${n2(q.com)}).`:`Con ${s} ${n2(q.inv,0)} comprás unos ${n2(q.vn,0)} VN, descontando ${k}% de comisión (${s} ${n2(q.com)}).`;
+ return a+` Cobrás en total ${s} ${n2(cobro)}: ganancia neta de ${s} ${n2(cobro-q.inv)} (${pct(cobro/q.inv-1)}).`}
 function renderFichaPesos(q){
  setCur('ARS');const s=liq(),F=vf[q.t]??q.f,P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5);
  $('#fTitle').textContent=`Ficha ${q.t} · ${q.tipo} tasa fija en pesos`;
  if(!(F>0&&P>0&&d>0)){$('#fKpis').innerHTML='';$('#fNominal').textContent=!(F>0)?'Falta el pago final de esta letra: cargalo en la tabla de pesos para ver su flujo.':(!(P>0)?'Falta el precio de esta letra.':'La letra ya venció para esta fecha de liquidación.');$('#flows tbody').innerHTML='';return}
- const g=F/P;
- $('#fKpis').innerHTML=kp([['TIREA',pct(Math.pow(g,365/d)-1)],['TEM',pct(Math.pow(g,30/d)-1)],['TNA',pct((g-1)*365/d)],['Días al vencimiento',d],['Precio',n2(P,3)],['Pago final',n2(F,3)]]);
- const monto=Math.max(0,parseNum($('#monto').value)||0);const vn=monto/P*100,c=F*vn/100;
- $('#fNominal').textContent=`Con $ ${n2(monto,0)} comprás unos ${n2(vn,0)} VN. Al vencimiento cobrás $ ${n2(c,0)}: ganás $ ${n2(c-monto,0)} (${pct(g-1)} en ${d} días), antes de comisiones.`;
+ const g=F/P,gN=F/(P*(1+comK()));
+ $('#fKpis').innerHTML=kp([['TIREA',pct(Math.pow(g,365/d)-1)],['TIREA neta de comisión',pct(Math.pow(gN,365/d)-1)],['TEM',pct(Math.pow(g,30/d)-1)],['TNA',pct((g-1)*365/d)],['Días al vencimiento',d],['Precio',n2(P,3)],['Pago final',n2(F,3)]]);
+ const qq=qty(P),c=F*qq.vn/100;
+ $('#fNominal').textContent=resumen(qq,c);
  $('#flows tbody').innerHTML=`<tr><td>${fmtD(q.v)}</td><td>${n2(F-100,3)}</td><td>100,000</td><td>${n2(F,3)}</td><td>0,00</td><td>${n2(c)}</td></tr><tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(c)}</td></tr>`;
 }
 function renderFicha(){
  const q=PESOS.find(x=>x.t===sel);if(q)return renderFichaPesos(q);
  setCur('USD');
- const b=BONDS.find(x=>x.t===sel);const a=b&&analyze(b,priceOf(b.t),liq());
+ const b=BONDS.find(x=>x.t===sel);const P=b&&priceOf(b.t),a=b&&analyze(b,P,liq());
  $('#fTitle').textContent=b?`Ficha ${b.t} · ley ${b.ley==='NY'?'Nueva York':'argentina'}`:'Ficha';
  if(!a){$('#fKpis').innerHTML='';$('#flows tbody').innerHTML='';return}
- $('#fKpis').innerHTML=kp([['TIR',pct(a.y)],['Dur. modificada',n2(a.md)],['Paridad',pct(a.par,1)],['Current yield',pct(a.cy)],['Precio',n2(priceOf(b.t))],['Vence',fmtD(MAT[b.k])]]);
- const monto=Math.max(0,parseNum($('#monto').value)||0);const vn=monto/priceOf(b.t)*100;
- $('#fNominal').textContent=`Con USD ${n2(monto,0)} comprás unos ${n2(vn,0)} VN. Los cobros de abajo son para ese monto.`;
- let tot=0;
- $('#flows tbody').innerHTML=a.fut.map(f=>{const c=f.tot*vn/100;tot+=c;return `<tr><td>${fmtD(f.d)}</td><td>${n2(f.cup,3)}</td><td>${n2(f.am,3)}</td><td>${n2(f.tot,3)}</td><td>${n2(f.res)}</td><td>${n2(c)}</td></tr>`}).join('')+`<tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(tot)}</td></tr>`;
+ const aN=analyze(b,P*(1+comK()),liq());
+ $('#fKpis').innerHTML=kp([['TIR',pct(a.y)],['TIR neta de comisión',aN?pct(aN.y):'–'],['Dur. modificada',n2(a.md)],['Paridad',pct(a.par,1)],['Current yield',pct(a.cy)],['Precio',n2(P)],['Vence',fmtD(MAT[b.k])]]);
+ const qq=qty(P);let tot=0;
+ const rows=a.fut.map(f=>{const c=f.tot*qq.vn/100;tot+=c;return `<tr><td>${fmtD(f.d)}</td><td>${n2(f.cup,3)}</td><td>${n2(f.am,3)}</td><td>${n2(f.tot,3)}</td><td>${n2(f.res)}</td><td>${n2(c)}</td></tr>`}).join('');
+ $('#flows tbody').innerHTML=rows+`<tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(tot)}</td></tr>`;
+ $('#fNominal').textContent=resumen(qq,tot);
 }
 
 /* ---- pesos ---- */
@@ -324,7 +338,8 @@ document.addEventListener('change',e=>{
  else if(el.dataset.vf){if(v>0)vf[el.dataset.vf]=v;else delete vf[el.dataset.vf];save();renderPesos();renderFicha()}
  else if(el.dataset.pp){if(v>0)pp[el.dataset.pp]=v;else delete pp[el.dataset.pp];save();renderPesos();renderFicha()}
 });
-$('#liq').addEventListener('change',all);$('#ley').addEventListener('change',all);$('#monto').addEventListener('input',()=>{const v=parseNum($('#monto').value)||0;if(curCur==='USD')mUSD=v;else mARS=v;renderFicha()});
+$('#liq').addEventListener('change',all);$('#ley').addEventListener('change',all);$('#monto').addEventListener('input',()=>{VAL[curCur][modo()]=parseNum($('#monto').value)||0;renderFicha()});
+$('#modo').addEventListener('change',()=>{syncInput();renderFicha()});$('#com').addEventListener('input',renderFicha);
 $('#apply').addEventListener('click',()=>{
  let ok=0,bad=[];
  for(const line of $('#paste').value.split(/\n/)){
