@@ -3,7 +3,7 @@ Usa los secretos IOL_USER e IOL_PASS configurados en GitHub (nunca escritos en e
 import json, os, sys, datetime, requests
 
 BASE = "https://api.invertironline.com"
-USD = ["GD29D","GD30D","GD35D","GD38D","GD41D","GD46D","AL29D","AL30D","AL35D","AE38D","AL41D"]
+USD = ["GD29D","GD30D","GD35D","GD38D","GD41D","GD46D","AL29D","AL30D","AL35D","AE38D","AL41D","AO27D","AO28D","AN29D","AO29D"]
 ARS = ["T15E7","S16F7","T30A7","T31Y7","T30J7","S16L7"]
 
 def token():
