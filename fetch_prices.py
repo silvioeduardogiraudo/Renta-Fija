@@ -4,7 +4,8 @@ import json, os, sys, datetime, requests
 
 BASE = "https://api.invertironline.com"
 USD = ["GD29D","GD30D","GD35D","GD38D","GD41D","GD46D","AL29D","AL30D","AL35D","AE38D","AL41D","AO27D","AO28D","AN29D","AO29D"]
-ARS = ["T15E7","S16F7","T30A7","T31Y7","T30J7","S16L7"]
+ARS = ["T15E7","S16F7","T30A7","T31Y7","T30J7","S16L7",
+       "TZXM7","TZXA7","TZXY7","TZX27","TZXS7","TZXO7","TZXD7","TZXM8","TZX28","TZXS8","TZXD8","TZXM9"]
 
 def token():
     r = requests.post(f"{BASE}/token", data={
@@ -30,6 +31,28 @@ def precio(tk, sym):
     print(sym, "sin precio")
     return None
 
+def cer():
+    """Serie del CER (BCRA, variable 30) de los últimos 40 días y los próximos 40 (el BCRA lo publica por adelantado)."""
+    hoy = datetime.date.today()
+    desde, hasta = (hoy - datetime.timedelta(days=40)).isoformat(), (hoy + datetime.timedelta(days=40)).isoformat()
+    for ver in ("v4.0", "v3.0"):
+        url = f"https://api.bcra.gob.ar/estadisticas/{ver}/monetarias/30?desde={desde}&hasta={hasta}&limit=1000"
+        for verify in (True, False):
+            try:
+                r = requests.get(url, timeout=30, verify=verify)
+                if r.status_code != 200:
+                    print("BCRA", ver, r.status_code); break
+                res = r.json().get("results", [])
+                filas = res[0].get("detalle", res) if res and "detalle" in res[0] else res
+                serie = {f["fecha"][:10]: float(f["valor"]) for f in filas if "fecha" in f and "valor" in f}
+                if serie:
+                    print("CER:", len(serie), "datos, último", max(serie), serie[max(serie)])
+                    return serie
+            except Exception as e:
+                print("BCRA", ver, "verify" if verify else "sin verify", "error:", e)
+    print("No se pudo obtener el CER")
+    return {}
+
 def main():
     tk = token()
     usd = {s[:-1]: p for s in USD if (p := precio(tk, s))}
@@ -38,8 +61,14 @@ def main():
     if not usd and not ars:
         sys.exit("No se obtuvo ningún precio; no se actualiza el archivo.")
     ahora = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3)))
+    serie = cer()
+    if not serie:
+        try:  # si el BCRA falla, conservar la última serie guardada
+            serie = json.load(open("prices.json")).get("cer", {})
+        except Exception:
+            serie = {}
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "cer": serie}, f, indent=1)
 
 if __name__ == "__main__":
     main()

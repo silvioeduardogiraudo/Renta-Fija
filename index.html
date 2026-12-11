@@ -97,6 +97,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
     <label>Calcular por<select id="modo"><option value="monto">Dinero disponible</option><option value="vn">Nominales en cartera</option></select></label>
     <label><span id="mLbl">Dinero disponible (USD)</span><input type="number" id="monto" value="1000" min="0" step="100"></label>
     <label>Comisión (%)<input inputmode="decimal" id="com" value="0,6" style="width:90px"></label>
+    <label id="inflBox" hidden>Inflación mensual esperada (%)<input inputmode="decimal" id="infl" value="2" style="width:110px"></label>
    </div>
    <p class="small mute" id="fNominal"></p>
    <div class="scroll"><table id="flows"><thead><tr><th>Fecha</th><th>Interés</th><th>Amortización</th><th>Total c/100 VN</th><th>Residual</th><th id="cobH">Cobrás (USD)</th></tr></thead><tbody></tbody></table></div>
@@ -105,6 +106,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
    <h2>Letras y bonos en pesos</h2>
    <p class="small mute">Hacé clic en una letra para ver su flujo y cuánto cobrás. LECAP y BONCAP: cargá el pago final cada 100 VN (está en el prospecto o en la ficha de IOL) y el precio. Calcula TNA, TEM y TIREA.</p>
    <div class="scroll"><table id="pesos"><thead><tr><th>Ticker</th><th>Vence</th><th>Pago final</th><th>Precio $</th><th>Días</th><th>TNA</th><th>TEM</th><th>TIREA</th></tr></thead><tbody></tbody></table></div>
+   <h2 style="margin-top:28px">Bonos CER y LECER (ajustan por inflación)</h2>
+   <p class="small mute">TIR real: lo que rinden por encima de la inflación. Hacé clic en uno para ver cuánto cobrarías según la inflación que esperes. <span id="cerNote"></span></p>
+   <div class="scroll"><table id="cer"><thead><tr><th>Ticker</th><th>Vence</th><th>Precio $</th><th>Valor técnico</th><th>Paridad</th><th>TIR real</th><th>Dur. mod.</th><th>Días</th></tr></thead><tbody></tbody></table></div>
    <h2 style="margin-top:24px">Próximos a sumar</h2>
    <div id="pend"></div>
   </div>
@@ -199,10 +203,35 @@ const PESOS=[
  {t:'T30J7',tipo:'BONCAP',v:D(2027,6,30),f:156.06,p:132.8,est:1},
  {t:'S16L7',tipo:'LECAP',v:D(2027,7,16)}
 ];
+/* CER: base = CER inicial de emisión (cada 100 VN se paga 100 x CER(vto-10)/base) */
+const CER=[
+ {t:'TZXM7',tipo:'BONCER',v:D(2027,3,31),b:361.3176,p:240.15},
+ {t:'TZXA7',tipo:'LECER',v:D(2027,4,30),b:651.8981,p:132.10},
+ {t:'TZXY7',tipo:'LECER',v:D(2027,5,31),b:659.6789,p:129.80},
+ {t:'TZX27',tipo:'BONCER',v:D(2027,6,30),b:200.3880,p:425.75},
+ {t:'TZXS7',tipo:'LECER',v:D(2027,9,30),b:723.0600,p:114.95},
+ {t:'TZXO7',tipo:'BONCER',v:D(2027,10,29),b:791.4897,p:104.00,est:1},
+ {t:'TZXD7',tipo:'BONCER',v:D(2027,12,15),b:271.0476,p:293.30},
+ {t:'TZXM8',tipo:'LECER',v:D(2028,3,31),b:723.0600,p:104.75},
+ {t:'TZX28',tipo:'BONCER',v:D(2028,6,30),b:200.3880,p:366.35},
+ {t:'TZXS8',tipo:'LECER',v:D(2028,9,29),b:723.0600,p:98.86,est:1},
+ {t:'TZXD8',tipo:'BONCER',v:D(2028,12,15),b:791.4897,p:90.74},
+ {t:'TZXM9',tipo:'LECER',v:D(2029,3,30),b:723.0600,p:96.50,est:1}
+];
+let CERSER=null,CER_DEF={f:'11/12/2026',v:877.5};
+function cerRef(s){ /* CER de 10 días hábiles antes de la liquidación */
+ let d=new Date(s),n=0;while(n<10){d.setUTCDate(d.getUTCDate()-1);if(![0,6].includes(d.getUTCDay()))n++}
+ if(!CERSER)return{v:CER_DEF.v,f:CER_DEF.f,ok:false};
+ const key=d.toISOString().slice(0,10);let best=null;
+ for(const [f,v] of Object.entries(CERSER))if(f<=key&&(!best||f>best[0]))best=[f,v];
+ return best?{v:+best[1],f:best[0].split('-').reverse().join('/'),ok:true}:{v:CER_DEF.v,f:CER_DEF.f,ok:false};
+}
+function cerCalc(q,s){const c=cerRef(s),P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5),vt=100*c.v/q.b;
+ if(!(P>0&&d>0))return null;const r=Math.pow(vt/P,365/d)-1;return{P,d,vt,r,par:P/vt,md:d/365/(1+r),c}}
 const PEND=[
- ['Bonares nuevos','AO27, AO28, AN29 y AO29: faltan cupón, fechas de pago y amortización del prospecto.'],
  ['ONs energéticas','Pampa MGCR (7,75%, 2037), Vista VSCV (8,5%, 2033), YPF: faltan fechas de pago y amortización del prospecto.'],
- ['Bonos CER','TZXD6, TZXM7, TZX27, TZXD7, TX28, TZX28, TX31, DIP0 y las LECER: falta conectar el índice CER del BCRA para calcular su TIR real.'],
+ ['Bonos CER con cupón','TX28, TX31, DICP, PARP, CUAP: pagan cupón y amortizan; se suman en la próxima etapa.'],
+ ['Duales TAMAR / CER','TXMJ8, TXMD8, TXMJ9, TXMD9, TXMJ0, TTD26: pagan lo que más rinda entre dos tasas; van con escenarios en el plan Pro.'],
  ['Calificaciones','Se cargan a mano desde FIX / Moody\'s Local / S&P.']
 ];
 
@@ -309,7 +338,20 @@ function renderFichaPesos(q){
  $('#fNominal').textContent=resumen(qq,c);
  $('#flows tbody').innerHTML=`<tr><td>${fmtD(q.v)}</td><td>${n2(F-100,3)}</td><td>100,000</td><td>${n2(F,3)}</td><td>0,00</td><td>${n2(c)}</td></tr><tr><td class="tk">Total</td><td></td><td></td><td></td><td></td><td class="tk">${n2(c)}</td></tr>`;
 }
+function renderFichaCER(q){
+ setCur('ARS');$('#inflBox').hidden=false;const s=liq(),a=cerCalc(q,s);
+ $('#fTitle').textContent=`Ficha ${q.t} · ${q.tipo} ajusta por CER`;
+ if(!a){$('#fKpis').innerHTML='';$('#fNominal').textContent='Falta el precio o el bono ya venció para esta fecha.';$('#flows tbody').innerHTML='';return}
+ const k=comK(),rN=Math.pow(a.vt/(a.P*(1+k)),365/a.d)-1,pi=(parseNum($('#infl').value)||0)/100;
+ const fin=a.vt*Math.pow(1+pi,a.d/30.4); /* capital ajustado proyectado al vencimiento */
+ $('#fKpis').innerHTML=kp([['TIR real',pct(a.r)],['TIR real neta de comisión',pct(rN)],['Paridad',pct(a.par,1)],['Valor técnico',n2(a.vt,2)],['Dur. modificada',n2(a.md)],['Días al vencimiento',a.d],['Precio',n2(a.P,2)]]);
+ const qq=qty(a.P),c=fin*qq.vn/100;
+ $('#fNominal').textContent=resumen(qq,c)+` Proyección con inflación de ${n2(pi*100,1)}% mensual: el monto final depende de la inflación real.`;
+ $('#flows tbody').innerHTML=`<tr><td>${fmtD(q.v)}</td><td>0,000</td><td>${n2(fin,3)}</td><td>${n2(fin,3)}</td><td>0,00</td><td>${n2(c)}</td></tr><tr><td class="tk">Total estimado</td><td></td><td></td><td></td><td></td><td class="tk">${n2(c)}</td></tr>`;
+}
 function renderFicha(){
+ $('#inflBox').hidden=true;
+ const qc=CER.find(x=>x.t===sel);if(qc)return renderFichaCER(qc);
  const q=PESOS.find(x=>x.t===sel);if(q)return renderFichaPesos(q);
  setCur('USD');
  const b=BONDS.find(x=>x.t===sel);const P=b&&priceOf(b.t),a=b&&analyze(b,P,liq());
@@ -336,17 +378,26 @@ function renderPesos(){
  $('#pend').innerHTML=PEND.map(([a,b])=>`<p class="small"><b>${esc(a)}.</b> <span class="mute">${esc(b)}</span></p>`).join('');
 }
 
-function all(){renderTable();drawCurve();renderFicha();renderPesos()}
+function renderCER(){const s=liq();let c0=null;
+ $('#cer tbody').innerHTML=CER.map(q=>{const a=cerCalc(q,s);if(a)c0=a.c;
+  return `<tr data-ct="${q.t}" class="${q.t===sel?'sel':''}"><td class="tk">${q.t} <span class="tag">${q.tipo}</span>${q.est?' <span class="tag" title="Dato estimado; confirmar con prospecto">est.</span>':''}</td><td>${fmtD(q.v)}</td>
+  <td><input inputmode="decimal" data-pp="${q.t}" value="${a?n2(a.P,2):''}" aria-label="Precio ${q.t}"></td>
+  <td>${a?n2(a.vt,2):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td class="pos">${a?pct(a.r):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?a.d:'–'}</td></tr>`}).join('');
+ if(c0)$('#cerNote').textContent=c0.ok?`CER usado: ${n2(c0.v,4)} (${c0.f}, BCRA).`:`CER usado: ${n2(c0.v,1)} aprox. del ${c0.f}; se actualiza solo cuando llegue el dato del BCRA.`;
+}
+function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER()}
 
 /* ---- eventos ---- */
 $('#tbl').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-t]');if(tr){sel=tr.dataset.t;all()}});
 $('#pesos').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-pt]');if(tr){sel=tr.dataset.pt;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#cer').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-ct]');if(tr){sel=tr.dataset.ct;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#infl').addEventListener('input',renderFicha);
 svg.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){sel=t;all()}});
 document.addEventListener('change',e=>{
  const el=e.target,v=parseNum(el.value);
  if(el.dataset.p){if(v>0)prices[el.dataset.p]=v;save();all()}
  else if(el.dataset.vf){if(v>0)vf[el.dataset.vf]=v;else delete vf[el.dataset.vf];save();renderPesos();renderFicha()}
- else if(el.dataset.pp){if(v>0)pp[el.dataset.pp]=v;else delete pp[el.dataset.pp];save();renderPesos();renderFicha()}
+ else if(el.dataset.pp){if(v>0)pp[el.dataset.pp]=v;else delete pp[el.dataset.pp];save();renderPesos();renderCER();renderFicha()}
 });
 $('#liq').addEventListener('change',all);$('#ley').addEventListener('change',all);$('#monto').addEventListener('input',()=>{VAL[curCur][modo()]=parseNum($('#monto').value)||0;renderFicha()});
 $('#modo').addEventListener('change',()=>{syncInput();renderFicha()});$('#com').addEventListener('input',renderFicha);
@@ -356,7 +407,7 @@ $('#apply').addEventListener('click',()=>{
   const m=line.trim().match(/^([A-Za-z0-9]+)[\s;\t]+([\d.,]+)/);if(!m)continue;
   const t=m[1].toUpperCase(),v=parseNum(m[2]);
   if(!(v>0)){bad.push(t);continue}
-  if(BONDS.some(b=>b.t===t)){prices[t]=v;ok++}else if(PESOS.some(p=>p.t===t)){pp[t]=v;ok++}else bad.push(t);
+  if(BONDS.some(b=>b.t===t)){prices[t]=v;ok++}else if(PESOS.some(p=>p.t===t)||CER.some(p=>p.t===t)){pp[t]=v;ok++}else bad.push(t);
  }
  save();all();$('#pasteMsg').textContent=`${ok} precios actualizados`+(bad.length?`. No reconocidos: ${bad.join(', ')}`:'');
 });
@@ -366,7 +417,8 @@ all();
 fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
  if(!j)return;
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
- for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t);if(q&&v>0)q.p=+v}
+ for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v}
+ if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{});
 setInterval(()=>{if(LIVE)location.reload()},15*60*1000);
