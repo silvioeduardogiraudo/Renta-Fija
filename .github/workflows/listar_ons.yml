@@ -1,1 +1,24 @@
-
+name: Listar ONs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  listar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python listar_ons.py
+        env:
+          IOL_USER: ${{ secrets.IOL_USER }}
+          IOL_PASS: ${{ secrets.IOL_PASS }}
+      - name: Guardar lista
+        run: |
+          git config user.name "precios-bot"
+          git config user.email "precios-bot@users.noreply.github.com"
+          git add ons_lista.json
+          git diff --cached --quiet || (git commit -m "Lista de ONs" && git push)
