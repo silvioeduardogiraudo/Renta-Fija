@@ -1,0 +1,33 @@
+{
+ "instrumentos": [
+  {
+   "instrumento": "Acciones",
+   "pais": "argentina"
+  },
+  {
+   "instrumento": "Bonos",
+   "pais": "argentina"
+  },
+  {
+   "instrumento": "Opciones",
+   "pais": "argentina"
+  },
+  {
+   "instrumento": "Cauciones",
+   "pais": "argentina"
+  },
+  {
+   "instrumento": "Futuros",
+   "pais": "argentina"
+  },
+  {
+   "instrumento": "FCI",
+   "pais": "argentina"
+  }
+ ],
+ "paneles": {
+  "obligacionesNegociables": [],
+  "Obligaciones Negociables": []
+ },
+ "titulos": []
+}
