@@ -89,6 +89,19 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
 </section>
 
 <section class="band">
+ <div class="wrap">
+  <h2>Obligaciones negociables en dólares</h2>
+  <p class="small mute">Precio por cada 100 VN en dólar MEP (versión D). Hacé clic en una ON para ver su flujo de fondos. <label style="display:inline-flex;flex-direction:row;align-items:center;gap:8px;margin-left:8px">Empresa <select id="onEmp"><option value="">Todas</option></select></label></p>
+  <div class="scroll">
+   <table id="ons">
+    <thead><tr><th>Ticker</th><th>Empresa</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Cupón</th><th>Lámina mín.</th><th>Ley</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
+    <tbody></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<section class="band">
  <div class="wrap grid">
   <div class="card">
    <h2 id="fTitle">Ficha</h2>
@@ -195,6 +208,37 @@ BONDS.push({t:'AO28',ley:'AR',k:'AO28',fl:bullet(.06,12,monthly(2026,1,MAT.AO28,
 BONDS.push({t:'AO29',ley:'AR',k:'AO29',fl:bullet(.06,12,monthly(2026,8,MAT.AO29,'last'),D(2026,7,31))});
 BONDS.push({t:'AN29',ley:'AR',k:'AN29',fl:bullet(.065,2,[D(2026,5,30),D(2026,11,30),D(2027,5,30),D(2027,11,30),D(2028,5,30),D(2028,11,30),D(2029,5,30),D(2029,11,30)],D(2025,12,12))});
 Object.assign(SAMPLE,{AO27:102.4,AO28:80.4,AN29:73,AO29:72.65});
+/* ===== ONs hard dollar (condiciones: Docta / avisos de emisión; precios D = dólar MEP) ===== */
+const ONS_DEF=[
+ {t:'YMCXD',e:'YPF',n:'YPF 2031',r:.0875,f:6,d1:'2027-03-11',mat:'2031-09-11',am:{'2029-09-11':20,'2030-09-11':20,'2031-09-11':60},ley:'NY',lam:1,p:108.9},
+ {t:'YM34D',e:'YPF',n:'YPF 2034',r:.0825,f:6,d1:'2027-01-17',mat:'2034-01-17',am:{'2032-01-17':30,'2033-01-17':30,'2034-01-17':40},ley:'NY',lam:1,p:104.95},
+ {t:'YM38D',e:'YPF',n:'YPF Clase 38 2027',r:.075,f:3,d1:'2027-01-22',mat:'2027-07-22',ley:'ARG',lam:100,p:103.6},
+ {t:'YM39D',e:'YPF',n:'YPF Clase 39 2030',r:.0875,f:6,d1:'2027-01-22',mat:'2030-07-22',ley:'ARG',lam:100,p:109.5},
+ {t:'YM43D',e:'YPF',n:'YPF Clase 43 2030',r:.055,f:6,d1:'2027-01-14',mat:'2030-04-14',ley:'ARG',lam:null,p:99.8},
+ {t:'YM44D',e:'YPF',n:'YPF 2035',r:.0755,f:6,d1:'2027-06-18',prev:'2026-09-18',mat:'2035-06-18',ley:'NY',lam:null,p:97.52},
+ {t:'VSCXD',e:'Vista',n:'Vista 2038',r:.07875,f:6,d1:'2027-04-08',mat:'2038-04-08',am:{'2036-04-08':33,'2037-04-08':33,'2038-04-08':34},ley:'NY',lam:1000,p:95.71},
+ {t:'VSCVD',e:'Vista',n:'Vista 2033',r:.085,f:6,d1:'2027-06-10',mat:'2033-06-10',am:{'2031-06-10':33,'2032-06-10':33,'2033-06-10':34},ley:'NY',lam:1000,p:104.55},
+ {t:'VSCRD',e:'Vista',n:'Vista Clase 26 2031',r:.0765,f:6,d1:'2027-04-10',mat:'2031-10-10',am:{'2029-10-10':33,'2030-10-10':33,'2031-10-10':34},ley:'ARG',lam:null,p:104.75},
+ {t:'VSCPD',e:'Vista',n:'Vista Clase 24 2029',r:.08,f:6,d1:'2027-05-03',mat:'2029-05-03',am:{'2027-11-03':25,'2028-05-03':25,'2028-11-03':25,'2029-05-03':25},ley:'ARG',lam:null,p:108},
+ {t:'MGCRD',e:'Pampa',n:'Pampa 2037',r:.0775,f:6,d1:'2027-05-14',mat:'2037-11-14',ley:'NY',lam:null,p:96.31},
+ {t:'MGCOD',e:'Pampa',n:'Pampa 2034',r:.07875,f:6,d1:'2026-12-16',mat:'2034-12-16',ley:'NY',lam:10000,p:105.5},
+ {t:'MGCMD',e:'Pampa',n:'Pampa 2031',r:.0795,f:6,d1:'2027-03-10',mat:'2031-09-10',ley:'NY',lam:null,p:108.7},
+ {t:'MGCND',e:'Pampa',n:'Pampa Clase 22 2028',r:.0575,f:6,d1:'2027-04-04',mat:'2028-10-04',ley:'ARG',lam:1,p:102.65},
+ {t:'MGCTD',e:'Pampa',n:'Pampa Clase 27 2029',r:.0549,f:6,d1:'2027-04-01',mat:'2029-04-01',ley:'ARG',lam:null,p:99.9},
+ {t:'MGCVD',e:'Pampa',n:'Pampa Clase 29 2030',r:.065,f:6,d1:'2027-05-02',mat:'2030-11-02',ley:'ARG',lam:null,p:100.1},
+ {t:'MGCQD',e:'Pampa',n:'Pampa Clase 25 2028',r:.0725,f:6,d1:'2027-02-06',mat:'2028-08-06',ley:'ARG',lam:null,p:109},
+ {t:'IRCPD',e:'IRSA',n:'IRSA 2035',r:.08,f:6,d1:'2027-03-31',mat:'2035-03-31',am:{'2033-03-31':33,'2034-03-31':33,'2035-03-31':34},ley:'NY',lam:null,p:102},
+ {t:'IRCOD',e:'IRSA',n:'IRSA Clase 23 2029',r:.0725,f:6,d1:'2027-01-23',mat:'2029-10-23',ley:'ARG',lam:null,p:106.3},
+ {t:'IRCFD',e:'IRSA',n:'IRSA Clase 14 2028',r:.0875,f:6,d1:'2026-12-22',mat:'2028-06-22',am:{'2027-06-22':17.5,'2028-06-22':30},res:47.5,ley:'NY',lam:null,p:52.23},
+ {t:'IRCJD',e:'IRSA',n:'IRSA Clase 18 2027',r:.07,f:6,d1:'2027-03-01',mat:'2027-03-01',ley:'ARG',lam:null,p:102.2}
+];
+const pD=s=>{const [y,m,d]=s.split('-').map(Number);return D(y,m,d)};
+const addM=(dt,n)=>{const y=dt.getUTCFullYear(),m=dt.getUTCMonth()+n,day=dt.getUTCDate();const ld=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(day,ld)))};
+function onFlows(o){const mat=pD(o.mat),ds=[];let d=pD(o.d1),k=0;while(d<mat){ds.push(d);k++;d=addM(pD(o.d1),o.f*k)}ds.push(mat);
+ let prev=o.prev?pD(o.prev):addM(pD(o.d1),-o.f),res=o.res??100;const out=[];
+ for(const x of ds){const key=x.toISOString().slice(0,10),cup=res*o.r*((x-prev)/864e5)/365;let am=o.am?(o.am[key]||0):0;if(+x===+mat)am=res;res=Math.max(0,res-am);out.push({d:x,start:prev,rate:o.r,cup,am,tot:cup+am,res});prev=x}
+ return out}
+const ONS=ONS_DEF.map(o=>{MAT[o.t]=pD(o.mat);SAMPLE[o.t]=o.p;return{t:o.t,ley:o.ley,k:o.t,fl:onFlows(o),on:o}});
 const PESOS=[
  {t:'T15E7',tipo:'BONCAP',v:D(2027,1,15),f:161.104,p:156.65},
  {t:'S16F7',tipo:'LECAP',v:D(2027,2,16)},
@@ -229,7 +273,7 @@ function cerRef(s){ /* CER de 10 días hábiles antes de la liquidación */
 function cerCalc(q,s){const c=cerRef(s),P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5),vt=100*c.v/q.b;
  if(!(P>0&&d>0))return null;const r=Math.pow(vt/P,365/d)-1;return{P,d,vt,r,par:P/vt,md:d/365/(1+r),c}}
 const PEND=[
- ['ONs energéticas','Pampa MGCR (7,75%, 2037), Vista VSCV (8,5%, 2033), YPF: faltan fechas de pago y amortización del prospecto.'],
+ ['Más ONs','Pluspetrol, Tecpetrol, Telecom, Pan American, TGS, Central Puerto, MSU, Edenor, Genneia y Capex: se suman en la próxima tanda.'],
  ['Bonos CER con cupón','TX28, TX31, DICP, PARP, CUAP: pagan cupón y amortizan; se suman en la próxima etapa.'],
  ['Duales TAMAR / CER','TXMJ8, TXMD8, TXMJ9, TXMD9, TXMJ0, TTD26: pagan lo que más rinda entre dos tasas; van con escenarios en el plan Pro.'],
  ['Calificaciones','Se cargan a mano desde FIX / Moody\'s Local / S&P.']
@@ -354,8 +398,8 @@ function renderFicha(){
  const qc=CER.find(x=>x.t===sel);if(qc)return renderFichaCER(qc);
  const q=PESOS.find(x=>x.t===sel);if(q)return renderFichaPesos(q);
  setCur('USD');
- const b=BONDS.find(x=>x.t===sel);const P=b&&priceOf(b.t),a=b&&analyze(b,P,liq());
- $('#fTitle').textContent=b?`Ficha ${b.t} · ley ${b.ley==='NY'?'Nueva York':'argentina'}`:'Ficha';
+ const b=BONDS.find(x=>x.t===sel)||ONS.find(x=>x.t===sel);const P=b&&priceOf(b.t),a=b&&analyze(b,P,liq());
+ $('#fTitle').textContent=b?(b.on?`Ficha ${b.t} · ON ${b.on.n} · ley ${b.on.ley==='NY'?'Nueva York':'argentina'} · lámina mínima ${b.on.lam?n2(b.on.lam,0):'a confirmar'}`:`Ficha ${b.t} · ley ${b.ley==='NY'?'Nueva York':'argentina'}`):'Ficha';
  if(!a){$('#fKpis').innerHTML='';$('#flows tbody').innerHTML='';return}
  const aN=analyze(b,P*(1+comK()),liq());
  $('#fKpis').innerHTML=kp([['TIR',pct(a.y)],['TIR neta de comisión',aN?pct(aN.y):'–'],['Dur. modificada',n2(a.md)],['Paridad',pct(a.par,1)],['Current yield',pct(a.cy)],['Precio',n2(P)],['Vence',fmtD(MAT[b.k])]]);
@@ -385,11 +429,20 @@ function renderCER(){const s=liq();let c0=null;
   <td>${a?n2(a.vt,2):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td class="pos">${a?pct(a.r):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?a.d:'–'}</td></tr>`}).join('');
  if(c0)$('#cerNote').textContent=c0.ok?`CER usado: ${n2(c0.v,4)} (${c0.f}, BCRA).`:`CER usado: ${n2(c0.v,1)} aprox. del ${c0.f}; se actualiza solo cuando llegue el dato del BCRA.`;
 }
-function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER()}
+function renderONs(){const s=liq(),emp=$('#onEmp').value;
+ $('#ons tbody').innerHTML=ONS.filter(b=>!emp||b.on.e===emp).map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);
+  return `<tr data-on="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t}</td><td>${esc(b.on.e)}</td>
+  <td><input inputmode="decimal" data-p="${b.t}" value="${n2(P)}" aria-label="Precio ${b.t}"></td>
+  <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td>${pct(b.on.r,2)}</td>
+  <td>${b.on.lam?n2(b.on.lam,0):'<span class="mute">a confirmar</span>'}</td><td>${b.on.ley}</td><td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.t])}</td></tr>`}).join('');}
+function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER();renderONs()}
 
 /* ---- eventos ---- */
 $('#tbl').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-t]');if(tr){sel=tr.dataset.t;all()}});
 $('#pesos').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-pt]');if(tr){sel=tr.dataset.pt;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#onEmp').innerHTML='<option value="">Todas</option>'+[...new Set(ONS_DEF.map(o=>o.e))].map(e=>`<option>${esc(e)}</option>`).join('');
+$('#onEmp').addEventListener('change',renderONs);
+$('#ons').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-on]');if(tr){sel=tr.dataset.on;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
 $('#cer').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-ct]');if(tr){sel=tr.dataset.ct;all();$('#fTitle').scrollIntoView({behavior:'smooth',block:'start'})}});
 $('#infl').addEventListener('input',renderFicha);
 svg.addEventListener('click',e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){sel=t;all()}});
@@ -407,7 +460,7 @@ $('#apply').addEventListener('click',()=>{
   const m=line.trim().match(/^([A-Za-z0-9]+)[\s;\t]+([\d.,]+)/);if(!m)continue;
   const t=m[1].toUpperCase(),v=parseNum(m[2]);
   if(!(v>0)){bad.push(t);continue}
-  if(BONDS.some(b=>b.t===t)){prices[t]=v;ok++}else if(PESOS.some(p=>p.t===t)||CER.some(p=>p.t===t)){pp[t]=v;ok++}else bad.push(t);
+  if(BONDS.some(b=>b.t===t)||ONS.some(b=>b.t===t)){prices[t]=v;ok++}else if(PESOS.some(p=>p.t===t)||CER.some(p=>p.t===t)){pp[t]=v;ok++}else bad.push(t);
  }
  save();all();$('#pasteMsg').textContent=`${ok} precios actualizados`+(bad.length?`. No reconocidos: ${bad.join(', ')}`:'');
 });
@@ -419,6 +472,7 @@ fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v}
  if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
+ for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{});
 setInterval(()=>{if(LIVE)location.reload()},15*60*1000);

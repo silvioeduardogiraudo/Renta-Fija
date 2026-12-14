@@ -7,6 +7,9 @@ USD = ["GD29D","GD30D","GD35D","GD38D","GD41D","GD46D","AL29D","AL30D","AL35D","
 ARS = ["T15E7","S16F7","T30A7","T31Y7","T30J7","S16L7",
        "TZXM7","TZXA7","TZXY7","TZX27","TZXS7","TZXO7","TZXD7","TZXM8","TZX28","TZXS8","TZXD8","TZXM9"]
 
+ONS = ["YMCXD","YM34D","YM38D","YM39D","YM43D","YM44D","VSCXD","VSCVD","VSCRD","VSCPD",
+       "MGCRD","MGCOD","MGCMD","MGCND","MGCTD","MGCVD","MGCQD","IRCPD","IRCOD","IRCFD","IRCJD"]
+
 def token():
     r = requests.post(f"{BASE}/token", data={
         "username": os.environ["IOL_USER"], "password": os.environ["IOL_PASS"],
@@ -57,6 +60,7 @@ def main():
     tk = token()
     usd = {s[:-1]: p for s in USD if (p := precio(tk, s))}
     ars = {s: p for s in ARS if (p := precio(tk, s))}
+    ons = {s: p for s in ONS if (p := precio(tk, s))}
     print("USD:", usd); print("ARS:", ars)
     if not usd and not ars:
         sys.exit("No se obtuvo ningún precio; no se actualiza el archivo.")
@@ -68,7 +72,7 @@ def main():
         except Exception:
             serie = {}
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "cer": serie}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie}, f, indent=1)
 
 if __name__ == "__main__":
     main()
