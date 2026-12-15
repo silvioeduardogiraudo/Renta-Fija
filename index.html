@@ -112,6 +112,12 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
   </div>
   <div id="proOk" hidden>
    <p class="small mute"><span id="proWho"></span> · <a href="#plan-pro" id="proOut2" style="color:var(--sky)">Salir</a></p>
+   <div class="pro" id="adminBox" style="margin:0 0 20px" hidden>
+    <h3>Administrar suscriptores</h3>
+    <p class="small mute">Solo lo ves vos. Cada persona que se registra entra con 7 días de prueba gratis.</p>
+    <div class="scroll"><table id="admTbl"><thead><tr><th>Mail</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+    <div class="msg" id="admMsg"></div>
+   </div>
    <div class="pro">
     <h3>Carteras recomendadas</h3>
     <p class="small mute" id="carAct"></p>
@@ -329,7 +335,8 @@ const PESOS=[
  {t:'T30A7',tipo:'BONCAP',v:D(2027,4,30),f:157.33,p:140.98,est:1},
  {t:'T31Y7',tipo:'BONCAP',v:D(2027,5,31),f:151.58,p:132.282,est:1},
  {t:'T30J7',tipo:'BONCAP',v:D(2027,6,30),f:156.06,p:132.8,est:1},
- {t:'S16L7',tipo:'LECAP',v:D(2027,7,16)}
+ {t:'S16L7',tipo:'LECAP',v:D(2027,7,16)},
+ {t:'TMG28',tipo:'TAMAR',v:D(2028,8,31),f:205.848,p:109.5,est:1}
 ];
 /* CER: base = CER inicial de emisión (cada 100 VN se paga 100 x CER(vto-10)/base) */
 const CER=[
@@ -344,7 +351,8 @@ const CER=[
  {t:'TZX28',tipo:'BONCER',v:D(2028,6,30),b:200.3880,p:366.35},
  {t:'TZXS8',tipo:'LECER',v:D(2028,9,29),b:723.0600,p:98.86,est:1},
  {t:'TZXD8',tipo:'BONCER',v:D(2028,12,15),b:791.4897,p:90.74},
- {t:'TZXM9',tipo:'LECER',v:D(2029,3,30),b:723.0600,p:96.50,est:1}
+ {t:'TZXM9',tipo:'LECER',v:D(2029,3,30),b:723.0600,p:96.50,est:1},
+ {t:'TX28',tipo:'BONCER 2,25%',v:D(2028,11,9),b:22.5438,p:1429,cup:.0225,prev:D(2026,11,9),pagos:[[D(2027,5,9),10],[D(2027,11,9),10],[D(2028,5,9),10],[D(2028,11,9),10]],res:40,est:1}
 ];
 let CERSER=null,CER_DEF={f:'11/12/2026',v:877.5};
 function cerRef(s){ /* CER de 10 días hábiles antes de la liquidación */
@@ -354,11 +362,20 @@ function cerRef(s){ /* CER de 10 días hábiles antes de la liquidación */
  for(const [f,v] of Object.entries(CERSER))if(f<=key&&(!best||f>best[0]))best=[f,v];
  return best?{v:+best[1],f:best[0].split('-').reverse().join('/'),ok:true}:{v:CER_DEF.v,f:CER_DEF.f,ok:false};
 }
-function cerCalc(q,s){const c=cerRef(s),P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5),vt=100*c.v/q.b;
- if(!(P>0&&d>0))return null;const r=Math.pow(vt/P,365/d)-1;return{P,d,vt,r,par:P/vt,md:d/365/(1+r),c}}
+function cerCalc(q,s,Pov){const c=cerRef(s),P=Pov??pp[q.t]??q.p,d=Math.round((q.v-s)/864e5);
+ if(!(P>0&&d>0))return null;
+ if(q.pagos){ /* bono CER con cupón: flujos reales (en unidades del CER inicial) */
+  const coef=c.v/q.b;let res=q.res,prev=q.prev;const fl=[];
+  for(const [dt,am] of q.pagos){if(dt<=s){res-=am;prev=dt;continue}fl.push({d:dt,cup:res*q.cup/2,am,res0:res});res-=am}
+  const acc=(fl.length?fl[0].res0:0)*q.cup*d360(prev,s)/360,vt=coef*((fl.length?fl[0].res0:0)+acc),Pr=P/coef;
+  const cfs=fl.map(f=>({t:(f.d-s)/864e5/365,c:f.cup+f.am}));const pv=r=>cfs.reduce((a,x)=>a+x.c/Math.pow(1+r,x.t),0);
+  let lo=-.5,hi=3;for(let i=0;i<100;i++){const m=(lo+hi)/2;if(pv(m)>Pr)lo=m;else hi=m}const r=(lo+hi)/2;
+  const mac=cfs.reduce((a,x)=>a+x.t*x.c/Math.pow(1+r,x.t),0)/Pr;return{P,d,vt,r,par:P/vt,md:mac/(1+r),c,coef,fl}}
+ const vt=100*c.v/q.b,r=Math.pow(vt/P,365/d)-1;return{P,d,vt,r,par:P/vt,md:d/365/(1+r),c}}
 const PEND=[
  ['Lámina mínima','Falta confirmar la lámina de varias ONs (figuran como "a confirmar").'],
  ['Bonos CER con cupón','TX28, TX31, DICP, PARP, CUAP: pagan cupón y amortizan; se suman en la próxima etapa.'],
+ ['TMG28 (TAMAR)','Pago final estimado con la TAMAR actual: si la tasa cambia, cambia lo que paga.'],
  ['Duales TAMAR / CER','TXMJ8, TXMD8, TXMJ9, TXMD9, TXMJ0, TTD26: pagan lo que más rinda entre dos tasas; van con escenarios en el plan Pro.'],
  ['Calificaciones','Se cargan a mano desde FIX / Moody\'s Local / S&P.']
 ];
@@ -470,10 +487,14 @@ function renderFichaCER(q){
  setCur('ARS');$('#inflBox').hidden=false;const s=liq(),a=cerCalc(q,s);
  $('#fTitle').textContent=`Ficha ${q.t} · ${q.tipo} ajusta por CER`;
  if(!a){$('#fKpis').innerHTML='';$('#fNominal').textContent='Falta el precio o el bono ya venció para esta fecha.';$('#flows tbody').innerHTML='';return}
- const k=comK(),rN=Math.pow(a.vt/(a.P*(1+k)),365/a.d)-1,pi=(parseNum($('#infl').value)||0)/100;
+ const k=comK(),rN=a.fl?cerCalc(q,s,a.P*(1+k)).r:Math.pow(a.vt/(a.P*(1+k)),365/a.d)-1,pi=(parseNum($('#infl').value)||0)/100;
  const fin=a.vt*Math.pow(1+pi,a.d/30.4); /* capital ajustado proyectado al vencimiento */
  $('#fKpis').innerHTML=kp([['TIR real',pct(a.r)],['TIR real neta de comisión',pct(rN)],['Paridad',pct(a.par,1)],['Valor técnico',n2(a.vt,2)],['Dur. modificada',n2(a.md)],['Días al vencimiento',a.d],['Precio',n2(a.P,2)]]);
- const qq=qty(a.P),c=fin*qq.vn/100;
+ const qq=qty(a.P);
+ if(a.fl){let tot=0;const rows=a.fl.map(f=>{const g=a.coef*Math.pow(1+pi,(f.d-s)/864e5/30.4),i=f.cup*g,am=f.am*g,c=(i+am)*qq.vn/100;tot+=c;return `<tr><td>${fmtD(f.d)}</td><td>${n2(i,3)}</td><td>${n2(am,3)}</td><td>${n2(i+am,3)}</td><td>${n2(f.res0-f.am,2)}</td><td>${n2(c)}</td></tr>`}).join('');
+  $('#flows tbody').innerHTML=rows+`<tr><td class="tk">Total estimado</td><td></td><td></td><td></td><td></td><td class="tk">${n2(tot)}</td></tr>`;
+  $('#fNominal').textContent=resumen(qq,tot)+` Proyección con inflación de ${n2(pi*100,1)}% mensual: los montos dependen de la inflación real.`;return}
+ const c=fin*qq.vn/100;
  $('#fNominal').textContent=resumen(qq,c)+` Proyección con inflación de ${n2(pi*100,1)}% mensual: el monto final depende de la inflación real.`;
  $('#flows tbody').innerHTML=`<tr><td>${fmtD(q.v)}</td><td>0,000</td><td>${n2(fin,3)}</td><td>${n2(fin,3)}</td><td>0,00</td><td>${n2(c)}</td></tr><tr><td class="tk">Total estimado</td><td></td><td></td><td></td><td></td><td class="tk">${n2(c)}</td></tr>`;
 }
@@ -561,13 +582,13 @@ async function proRefresh(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session){show('proLogin');return}
  const mail=session.user.email;
- const {data:su}=await sb.from('suscriptores').select('activo,vence').maybeSingle();
+ const {data:su}=await sb.from('suscriptores').select('activo,vence,plan').eq('user_id',session.user.id).maybeSingle();
  const hoy=new Date().toISOString().slice(0,10);
  if(su&&su.activo&&(!su.vence||su.vence>=hoy)){
   const {data:rows}=await sb.from('contenido_pro').select('id,datos');
   CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;
-  $('#proWho').textContent=`Plan Pro activo · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
-  show('proOk');initCarteras();renderPro();
+  $('#proWho').textContent=(su.plan==='prueba'?'Prueba gratis del plan Pro':'Plan Pro activo')+` · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
+  show('proOk');initCarteras();renderPro();renderAdmin();
  }else{
   $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Escribile a Silvio para renovarla.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro.`;
   show('proPend');
@@ -581,12 +602,12 @@ $('#proSetPass').addEventListener('click',async()=>{const {error}=await sb.auth.
 for(const id of ['#proOut1','#proOut2'])$(id).addEventListener('click',async e=>{e.preventDefault();await sb.auth.signOut();show('proLogin')});
 
 /* datos de cada activo para carteras y liquidez */
-const TIPO_EXTRA={TMG28:'TAMAR',TX28:'CER'};
+const TIPO_EXTRA={};
 function infoActivo(t){const s=liq();
  const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
  if(b){const P=priceOf(t),a=analyze(b,P,s);return{tipo:b.on?'ON USD':'Soberano USD',mon:'USD',P,r:a?a.y:null,rTxt:a?pct(a.y)+' TIR USD':'–',next:a?a.next.d:null,v:MAT[b.k]}}
  const q=PESOS.find(x=>x.t===t);
- if(q){const F=vf[t]??q.f,P=pp[t]??q.p,d=Math.round((q.v-s)/864e5);const r=F>0&&P>0&&d>0?Math.pow(F/P,365/d)-1:null;return{tipo:'Tasa fija',mon:'ARS',P,r,rTxt:r!=null?pct(r)+' TIREA':'–',next:q.v,v:q.v,F}}
+ if(q){const F=vf[t]??q.f,P=pp[t]??q.p,d=Math.round((q.v-s)/864e5);const r=F>0&&P>0&&d>0?Math.pow(F/P,365/d)-1:null;return{tipo:q.tipo==='TAMAR'?'TAMAR':'Tasa fija',mon:'ARS',P,r,rTxt:r!=null?pct(r)+' TIREA':'–',next:q.v,v:q.v,F}}
  const c=CER.find(x=>x.t===t);
  if(c){const a=cerCalc(c,s);return{tipo:'CER',mon:'ARS',P:a?a.P:null,r:a?a.r:null,rTxt:a?pct(a.r)+' real':'–',next:c.v,v:c.v,cer:c}}
  return{tipo:TIPO_EXTRA[t]||'–',mon:'ARS',P:null,r:null,rTxt:'dato en carga',next:null,v:null}}
@@ -611,6 +632,20 @@ function renderLiquidez(){const s=liq(),mon=$('#lqMon').value,M=Math.max(0,+$('#
  out.sort((a,b)=>b.cobro-a.cobro);
  $('#lqTbl tbody').innerHTML=out.length?out.slice(0,12).map(o=>`<tr><td class="tk">${esc(o.t)}</td><td>${esc(o.tipo)}</td><td>${fmtD(o.v)}</td><td>${o.d}</td><td class="pos">${pct(o.rA)}${o.tipo==='CER'?' (est.)':''}</td><td>${mon==='USD'?'USD ':'$ '}${n2(o.cobro,0)}</td><td>${o.libre} días</td></tr>`).join(''):'<tr><td colspan="7">No hay instrumentos que venzan antes de esa fecha. Probá con una fecha más lejana.</td></tr>';}
 function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderLiquidez()}
+async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
+ const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
+ if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
+ const hoy=new Date().toISOString().slice(0,10);
+ $('#admTbl tbody').innerHTML=(rows||[]).map(r=>{const ok=r.activo&&(!r.vence||r.vence>=hoy);
+  return `<tr><td>${esc(r.email||'')}</td><td>${esc(r.plan||'–')}</td><td class="${ok?'pos':'neg'}">${ok?'Activo':'Inactivo'}</td><td>${r.vence?esc(r.vence.split('-').reverse().join('/')):'–'}</td>
+  <td><button type="button" class="ghost" data-act="mes" data-id="${esc(r.user_id)}">+1 mes</button> <button type="button" class="ghost" data-act="anio" data-id="${esc(r.user_id)}">+1 año</button> <button type="button" class="ghost" data-act="off" data-id="${esc(r.user_id)}">Desactivar</button></td></tr>`}).join('')||'<tr><td colspan="5">Todavía no hay registrados.</td></tr>';
+ window._admRows=rows||[];}
+$('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const r=(window._admRows||[]).find(x=>x.user_id===b.dataset.id);if(!r)return;
+ let upd;if(b.dataset.act==='off')upd={activo:false};else{const hoy=new Date();const base=r.activo&&r.vence&&new Date(r.vence+'T00:00:00')>hoy?new Date(r.vence+'T00:00:00'):hoy;
+  if(b.dataset.act==='mes')base.setMonth(base.getMonth()+1);else base.setFullYear(base.getFullYear()+1);
+  upd={activo:true,vence:base.toISOString().slice(0,10),plan:b.dataset.act==='mes'?'mensual':'anual'}}
+ $('#admMsg').textContent='Guardando…';const {error}=await sb.from('suscriptores').update(upd).eq('user_id',r.user_id);
+ $('#admMsg').textContent=error?'Error: '+error.message:`Listo: ${r.email} actualizado.`;renderAdmin()});
 {const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
 for(const id of ['#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
