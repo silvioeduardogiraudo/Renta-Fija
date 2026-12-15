@@ -55,6 +55,17 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.fig{min-height:340px}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+.pro{background:var(--bg3);border-radius:14px;padding:20px}
+.pro h3{margin:0 0 8px;font-size:20px}
+.pro .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}
+.msg{min-height:22px;font-size:14px;color:var(--pink)}
+.comp{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:10px 0 6px}
+.comp span{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#0a2540;white-space:nowrap;overflow:hidden}
+.lock li{margin:4px 0}
+[hidden]{display:none!important}
+</style>
 </head>
 <body>
 
@@ -72,6 +83,56 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
   </div>
   <p class="small warn" id="srcNote"></p>
   <div class="fig" id="fig"><svg id="curve" role="img" aria-label="Curva TIR versus duración modificada"></svg></div>
+ </div>
+</section>
+
+<section class="band" id="plan-pro">
+ <div class="wrap">
+  <h2>Plan Pro</h2>
+  <div id="proLogin" class="pro">
+   <p>Carteras recomendadas por perfil, liquidez por plazo, arbitrajes y análisis de cada empresa, armados por un asesor matriculado en CNV.</p>
+   <div class="row2">
+    <label>Mail<input type="email" id="proMail" autocomplete="email"></label>
+    <label>Contraseña<input type="password" id="proPass" autocomplete="current-password"></label>
+    <button type="button" id="proIn">Entrar</button>
+    <button type="button" class="ghost" id="proUp">Crear cuenta</button>
+    <button type="button" class="ghost" id="proForgot">Olvidé la contraseña</button>
+   </div>
+   <div class="msg" id="proMsg"></div>
+  </div>
+  <div id="proNewPass" class="pro" hidden>
+   <h3>Elegí una contraseña nueva</h3>
+   <div class="row2"><label>Contraseña nueva<input type="password" id="proPass2" autocomplete="new-password"></label><button type="button" id="proSetPass">Guardar</button></div>
+   <div class="msg" id="proMsg3"></div>
+  </div>
+  <div id="proPend" class="pro" hidden>
+   <h3>Tu cuenta está creada</h3>
+   <p id="proPendTxt"></p>
+   <button type="button" class="ghost" id="proOut1">Salir</button>
+  </div>
+  <div id="proOk" hidden>
+   <p class="small mute"><span id="proWho"></span> · <a href="#plan-pro" id="proOut2" style="color:var(--sky)">Salir</a></p>
+   <div class="pro">
+    <h3>Carteras recomendadas</h3>
+    <p class="small mute" id="carAct"></p>
+    <div class="row2"><label>Perfil<select id="carPerfil"></select></label><label>Si invertís ($)<input type="number" id="carMonto" value="1000000" step="100000" min="0"></label></div>
+    <div class="comp" id="carComp"></div>
+    <div class="scroll"><table id="carTbl"><thead><tr><th>Activo</th><th>Tipo</th><th>%</th><th>Monto $</th><th>Precio</th><th>Rendimiento</th><th>Próximo pago</th><th>Vence</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">Rendimientos en su propia unidad: TIR en dólares para bonos y ONs, TIREA en pesos para tasa fija y TIR real (por encima de la inflación) para CER.</p>
+   </div>
+   <div class="pro" style="margin-top:20px">
+    <h3>Liquidez por plazo</h3>
+    <p class="small mute">Contanos cuánta plata tenés y cuándo la necesitás: te mostramos dónde ponerla para que esté disponible a tiempo.</p>
+    <div class="row2">
+     <label>Moneda<select id="lqMon"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
+     <label>Monto<input type="number" id="lqMonto" value="5000000" step="100000" min="0"></label>
+     <label>La necesito el<input type="date" id="lqFecha"></label>
+     <label id="lqInflBox">Inflación mensual esperada (%)<input inputmode="decimal" id="lqInfl" value="2" style="width:110px"></label>
+    </div>
+    <div class="scroll"><table id="lqTbl"><thead><tr><th>Opción</th><th>Tipo</th><th>Vence</th><th>Días</th><th>Rinde (anual)</th><th>Cobrás aprox.</th><th>Queda libre</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">Montos aproximados, ya descontada la comisión de compra (0,6%). Para bonos y ONs en dólares, el cálculo supone reinvertir los cupones a la misma tasa. En CER, el monto final depende de la inflación real.</p>
+   </div>
+  </div>
  </div>
 </section>
 
@@ -458,7 +519,7 @@ function renderONs(){const s=liq(),emp=$('#onEmp').value;
   <td><input inputmode="decimal" data-p="${b.t}" value="${n2(P)}" aria-label="Precio ${b.t}"></td>
   <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td>${pct(b.on.r,2)}</td>
   <td>${b.on.lam?n2(b.on.lam,0):'<span class="mute">a confirmar</span>'}</td><td>${b.on.ley}</td><td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.t])}</td></tr>`}).join('');}
-function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER();renderONs()}
+function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER();renderONs();if(typeof renderPro==='function')renderPro()}
 
 /* ---- eventos ---- */
 $('#tbl').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-t]');if(tr){sel=tr.dataset.t;all()}});
@@ -488,6 +549,72 @@ $('#apply').addEventListener('click',()=>{
  save();all();$('#pasteMsg').textContent=`${ok} precios actualizados`+(bad.length?`. No reconocidos: ${bad.join(', ')}`:'');
 });
 $('#reset').addEventListener('click',()=>{prices={};save();all();$('#pasteMsg').textContent='Precios de soberanos vueltos a los publicados.'});
+
+/* ===== PLAN PRO (Supabase) ===== */
+const SB_URL='https://naabxiwwbuhoapouhwxf.supabase.co',SB_KEY='sb_publishable_a7jT9o1QDaFPCeae6d_8Ow_KgbNI5l2';
+const SITE='https://silvioeduardogiraudo.github.io/Renta-Fija/';
+let sb=null,CARTERAS=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+const show=id=>{for(const k of ['proLogin','proPend','proOk','proNewPass'])$('#'+k).hidden=k!==id};
+const tradu=m=>/Invalid login/i.test(m)?'Mail o contraseña incorrectos.':/already registered/i.test(m)?'Ese mail ya tiene cuenta: tocá Entrar.':/at least 6/i.test(m)?'La contraseña tiene que tener al menos 6 caracteres.':/valid email|invalid format/i.test(m)?'Revisá el mail.':/rate limit/i.test(m)?'Demasiados intentos: probá en unos minutos.':m;
+async function proRefresh(){
+ if(!sb){$('#proMsg').textContent='No se pudo conectar con el servidor del plan Pro.';show('proLogin');return}
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){show('proLogin');return}
+ const mail=session.user.email;
+ const {data:su}=await sb.from('suscriptores').select('activo,vence').maybeSingle();
+ const hoy=new Date().toISOString().slice(0,10);
+ if(su&&su.activo&&(!su.vence||su.vence>=hoy)){
+  const {data:rows}=await sb.from('contenido_pro').select('id,datos');
+  CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;
+  $('#proWho').textContent=`Plan Pro activo · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
+  show('proOk');initCarteras();renderPro();
+ }else{
+  $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Escribile a Silvio para renovarla.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro.`;
+  show('proPend');
+ }
+}
+if(sb){sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){show('proNewPass');return}setTimeout(proRefresh,0)})}
+$('#proIn').addEventListener('click',async()=>{$('#proMsg').textContent='Entrando…';const {error}=await sb.auth.signInWithPassword({email:$('#proMail').value.trim(),password:$('#proPass').value});$('#proMsg').textContent=error?tradu(error.message):''});
+$('#proUp').addEventListener('click',async()=>{$('#proMsg').textContent='Creando la cuenta…';const {error}=await sb.auth.signUp({email:$('#proMail').value.trim(),password:$('#proPass').value});$('#proMsg').textContent=error?tradu(error.message):''});
+$('#proForgot').addEventListener('click',async()=>{const m=$('#proMail').value.trim();if(!m){$('#proMsg').textContent='Escribí tu mail primero.';return}const {error}=await sb.auth.resetPasswordForEmail(m,{redirectTo:SITE});$('#proMsg').textContent=error?tradu(error.message):'Te mandamos un mail para elegir una contraseña nueva.'});
+$('#proSetPass').addEventListener('click',async()=>{const {error}=await sb.auth.updateUser({password:$('#proPass2').value});$('#proMsg3').textContent=error?tradu(error.message):'Listo.';if(!error)proRefresh()});
+for(const id of ['#proOut1','#proOut2'])$(id).addEventListener('click',async e=>{e.preventDefault();await sb.auth.signOut();show('proLogin')});
+
+/* datos de cada activo para carteras y liquidez */
+const TIPO_EXTRA={TMG28:'TAMAR',TX28:'CER'};
+function infoActivo(t){const s=liq();
+ const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
+ if(b){const P=priceOf(t),a=analyze(b,P,s);return{tipo:b.on?'ON USD':'Soberano USD',mon:'USD',P,r:a?a.y:null,rTxt:a?pct(a.y)+' TIR USD':'–',next:a?a.next.d:null,v:MAT[b.k]}}
+ const q=PESOS.find(x=>x.t===t);
+ if(q){const F=vf[t]??q.f,P=pp[t]??q.p,d=Math.round((q.v-s)/864e5);const r=F>0&&P>0&&d>0?Math.pow(F/P,365/d)-1:null;return{tipo:'Tasa fija',mon:'ARS',P,r,rTxt:r!=null?pct(r)+' TIREA':'–',next:q.v,v:q.v,F}}
+ const c=CER.find(x=>x.t===t);
+ if(c){const a=cerCalc(c,s);return{tipo:'CER',mon:'ARS',P:a?a.P:null,r:a?a.r:null,rTxt:a?pct(a.r)+' real':'–',next:c.v,v:c.v,cer:c}}
+ return{tipo:TIPO_EXTRA[t]||'–',mon:'ARS',P:null,r:null,rTxt:'dato en carga',next:null,v:null}}
+const COMP_COL={'Tasa fija':'#8fd3ff','CER':'#c9b8ff','TAMAR':'#ffd18f','ON USD':'#ff9ab5','Soberano USD':'#b7f0c8'};
+function initCarteras(){if(!CARTERAS)return;const sel=$('#carPerfil');if(!sel.options.length)sel.innerHTML=CARTERAS.perfiles.map((p,i)=>`<option value="${i}">${esc(p.perfil)}</option>`).join('');
+ $('#carAct').textContent=`Actualizada el ${String(CARTERAS.actualizado||'').split('-').reverse().join('/')}`+(CARTERAS.perfiles[+sel.value||0]?.horizonte?` · horizonte ${CARTERAS.perfiles[+sel.value||0].horizonte}`:'');}
+function renderCarteras(){if(!CARTERAS){$('#carTbl tbody').innerHTML='<tr><td colspan="8">Todavía no hay carteras cargadas.</td></tr>';return}
+ const p=CARTERAS.perfiles[+$('#carPerfil').value||0],m=Math.max(0,+$('#carMonto').value||0),grp={};
+ $('#carTbl tbody').innerHTML=p.items.map(it=>{const i=infoActivo(it.t);grp[i.tipo]=(grp[i.tipo]||0)+it.pct;
+  return `<tr><td class="tk">${esc(it.t)}</td><td>${esc(i.tipo)}</td><td>${n2(it.pct,0)}%</td><td>${n2(m*it.pct/100,0)}</td><td>${i.P?n2(i.P,2):'–'}</td><td class="pos">${esc(i.rTxt)}</td><td>${i.next?fmtD(i.next):'–'}</td><td>${i.v?fmtD(i.v):'–'}</td></tr>`}).join('');
+ $('#carComp').innerHTML=Object.entries(grp).map(([k,v])=>`<span style="width:${v}%;background:${COMP_COL[k]||'#cfe3f5'}">${esc(k)} ${n2(v,0)}%</span>`).join('');
+ initCarteras();}
+function renderLiquidez(){const s=liq(),mon=$('#lqMon').value,M=Math.max(0,+$('#lqMonto').value||0),f=$('#lqFecha').value;
+ $('#lqInflBox').hidden=mon!=='ARS';if(!f){$('#lqTbl tbody').innerHTML='<tr><td colspan="7">Elegí la fecha en que necesitás la plata.</td></tr>';return}
+ const lim=new Date(f+'T00:00:00Z'),pi=(parseNum($('#lqInfl').value)||0)/100,k=comK(),out=[];
+ const cands=mon==='ARS'?[...PESOS.map(q=>q.t),...CER.map(c=>c.t)]:[...BONDS.map(b=>b.t),...ONS.map(b=>b.t)];
+ for(const t of [...new Set(cands)]){const i=infoActivo(t);if(!i.v||i.r==null||i.v>lim||i.v<=s)continue;
+  const d=Math.round((i.v-s)/864e5);let rA=i.r,tipo=i.tipo;
+  if(i.cer)rA=(1+i.r)*Math.pow(1+pi,12)-1;
+  const cobro=M/(1+k)*Math.pow(1+rA,d/365);
+  out.push({t,tipo,v:i.v,d,rA,cobro,libre:Math.round((lim-i.v)/864e5)})}
+ out.sort((a,b)=>b.cobro-a.cobro);
+ $('#lqTbl tbody').innerHTML=out.length?out.slice(0,12).map(o=>`<tr><td class="tk">${esc(o.t)}</td><td>${esc(o.tipo)}</td><td>${fmtD(o.v)}</td><td>${o.d}</td><td class="pos">${pct(o.rA)}${o.tipo==='CER'?' (est.)':''}</td><td>${mon==='USD'?'USD ':'$ '}${n2(o.cobro,0)}</td><td>${o.libre} días</td></tr>`).join(''):'<tr><td colspan="7">No hay instrumentos que venzan antes de esa fecha. Probá con una fecha más lejana.</td></tr>';}
+function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderLiquidez()}
+{const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
+for(const id of ['#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
+$('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
+proRefresh();
 
 all();
 fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
