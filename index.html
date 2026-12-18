@@ -137,14 +137,15 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     <div id="empBox"></div>
    </div>
    <div class="pro" style="margin-top:20px">
-    <h3>Calendario de cobros: ¿cuánto cobro por mes?</h3>
-    <p class="small mute">Cargá los bonos, ONs y letras que tenés (o que pensás comprar) con sus nominales, y mirá cuánta plata te entra cada mes y de qué papel viene. Se guarda en este navegador.</p>
+    <h3>Mi cartera: cuánto vale, cuánto gané y cuánto cobro por mes</h3>
+    <p class="small mute">Cargá los bonos, ONs y letras que tenés (o que pensás comprar) con sus nominales y, si querés, el precio al que compraste. Queda guardada en tu cuenta: la ves desde cualquier celular o computadora. <span id="calSync"></span></p>
     <div class="row2">
      <label>Papel<select id="calT"></select></label>
      <label>Nominales<input type="number" id="calN" value="1000" step="100" min="1"></label>
+     <label>Precio de compra c/100 VN (opcional)<input type="number" id="calPC" step="0.01" min="0" placeholder="ej. 98,50"></label>
      <button type="button" id="calAdd">Agregar</button>
     </div>
-    <div class="scroll"><table id="calList"><thead><tr><th>Papel</th><th>Nominales</th><th>Valor hoy (aprox.)</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll"><table id="calList"><thead><tr><th>Papel</th><th>Nominales</th><th>Precio compra</th><th>Precio hoy</th><th>Valor hoy</th><th>Resultado</th><th>Rinde hoy</th><th></th></tr></thead><tbody></tbody></table></div>
     <div id="calKpi" class="row2" style="margin:12px 0"></div>
     <div class="scroll"><table id="calMes"><thead><tr><th>Mes</th><th>En dólares</th><th>En pesos</th><th>De dónde viene</th></tr></thead><tbody></tbody></table></div>
     <p class="small mute">Dólares: renta y amortización de bonos y ONs. Pesos: pago final de Lecaps y Boncaps, y de bonos CER estimado con la inflación mensual que pongas en "¿Tasa fija, CER o dólar?". Todavía no incluye TX28, TAMAR ni dólar linked.</p>
@@ -677,6 +678,7 @@ async function proRefresh(){
   const {data:rows}=await sb.from('contenido_pro').select('id,datos');
   CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;EMPRESAS=(rows||[]).find(r=>r.id==='empresas')?.datos||null;
   $('#proWho').textContent=(su.plan==='prueba'?'Prueba gratis del plan Pro':'Plan Pro activo')+` · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
+  await calLoad(session.user.id);
   show('proOk');initCarteras();renderPro();renderAdmin();
  }else{
   $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Escribile a Silvio para renovarla.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro.`;
@@ -776,27 +778,35 @@ function renderExpect(){const s=liq(),M=Math.max(0,+$('#exMonto').value||0),im=(
  $('#exDl tbody').innerHTML=dl.join('')||'<tr><td colspan="7">Se calcula cuando se carguen el precio del D31M7 y el dólar oficial A3500 (próxima actualización automática).</td></tr>';}
 
 let CAL=[];try{CAL=JSON.parse(localStorage.getItem('rf_cal')||'[]')}catch(e){CAL=[]}
-const calSave=()=>{try{localStorage.setItem('rf_cal',JSON.stringify(CAL))}catch(e){}};
+let CAL_UID=null;
+const calSave=async()=>{try{localStorage.setItem('rf_cal',JSON.stringify(CAL))}catch(e){}
+ if(sb&&CAL_UID){$('#calSync').textContent='Guardando…';const {error}=await sb.from('mi_cartera').upsert({user_id:CAL_UID,items:CAL,actualizado:new Date().toISOString()});$('#calSync').textContent=error?'No se pudo guardar en tu cuenta (quedó en este navegador).':'Guardada en tu cuenta ✓'}};
+async function calLoad(uid){CAL_UID=uid;if(!sb)return;const {data,error}=await sb.from('mi_cartera').select('items').eq('user_id',uid).maybeSingle();
+ if(error){$('#calSync').textContent='No se pudo leer tu cartera guardada.';return}
+ if(data&&Array.isArray(data.items)){CAL=data.items;$('#calSync').textContent='Guardada en tu cuenta ✓'}else if(CAL.length){await calSave()}}
 function calFlujos(t,N,s){const out=[];const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
- if(b){for(const f of b.fl)if(f.d>s&&f.tot>0)out.push({d:f.d,usd:f.tot*N/100,ars:0});return{out,val:N/100*priceOf(t),mon:'USD'}}
- const q=PESOS.find(x=>x.t===t&&x.tipo!=='TAMAR');if(q){const F=vf[t]??q.f,P=pp[t]??q.p;if(q.v>s&&F>0)out.push({d:q.v,usd:0,ars:F*N/100});return{out,val:P?N/100*P:null,mon:'ARS'}}
+ if(b){for(const f of b.fl)if(f.d>s&&f.tot>0)out.push({d:f.d,usd:f.tot*N/100,ars:0});const a=analyze(b,priceOf(t),s);return{out,val:N/100*priceOf(t),ph:priceOf(t),mon:'USD',r:a?a.y:null,md:a?a.md:null,rt:'TIR'}}
+ const q=PESOS.find(x=>x.t===t&&x.tipo!=='TAMAR');if(q){const F=vf[t]??q.f,P=pp[t]??q.p;if(q.v>s&&F>0)out.push({d:q.v,usd:0,ars:F*N/100});const ia=infoActivo(t);return{out,val:P?N/100*P:null,ph:P,mon:'ARS',r:ia.r,rt:'TIREA'}}
  const c=CER.find(x=>x.t===t&&!x.pagos);if(c){const P=pp[t]??c.p,im=(+$('#exInf').value||0)/100,cr=cerRef(s).v,mo=Math.max(0,(c.v-s)/864e5/30.4167);
-  if(c.v>s)out.push({d:c.v,usd:0,ars:N*cr/c.b*Math.pow(1+im,mo)});return{out,val:P?N/100*P:null,mon:'ARS'}}
+  if(c.v>s)out.push({d:c.v,usd:0,ars:N*cr/c.b*Math.pow(1+im,mo)});const ia=infoActivo(t);return{out,val:P?N/100*P:null,ph:P,mon:'ARS',r:ia.r,rt:'real'}}
  return{out,val:null,mon:'–'}}
 function renderCal(){const s=liq(),sel=$('#calT');
  if(!sel.options.length){const og=(l,arr)=>`<optgroup label="${l}">${arr.map(t=>`<option>${t}</option>`).join('')}</optgroup>`;
   sel.innerHTML=og('Bonos soberanos (USD)',BONDS.map(b=>b.t))+og('ONs (USD)',ONS.map(b=>b.t))+og('Lecaps y Boncaps ($)',PESOS.filter(q=>q.tipo!=='TAMAR').map(q=>q.t))+og('Bonos CER ($)',CER.filter(c=>!c.pagos).map(c=>c.t));}
- const meses={};let vu=0,va=0;
- $('#calList tbody').innerHTML=CAL.map((r,i)=>{const f=calFlujos(r.t,r.n,s);if(f.mon==='USD')vu+=f.val||0;else va+=f.val||0;
+ const meses={};let vu=0,va=0,cu=0,ca=0,vuc=0,vac=0,ru=0,du=0,wu=0;
+ $('#calList tbody').innerHTML=CAL.map((r,i)=>{const f=calFlujos(r.t,r.n,s),pre=f.mon==='USD'?'US$ ':'$ ',cost=r.pc>0?r.n/100*r.pc:null,res=cost!=null&&f.val!=null?f.val-cost:null;
+  if(f.mon==='USD'){vu+=f.val||0;if(cost!=null&&f.val!=null){cu+=cost;vuc+=f.val}if(f.r!=null&&f.val){wu+=f.val;ru+=f.r*f.val;du+=(f.md||0)*f.val}}else{va+=f.val||0;if(cost!=null&&f.val!=null){ca+=cost;vac+=f.val}}
   for(const x of f.out){const k=x.d.toISOString().slice(0,7);const m=meses[k]||(meses[k]={usd:0,ars:0,de:{}});m.usd+=x.usd;m.ars+=x.ars;m.de[r.t]=1}
-  return `<tr><td class="tk">${esc(r.t)}</td><td>${n2(r.n,0)}</td><td>${f.val==null?'–':(f.mon==='USD'?'US$ ':'$ ')+n2(f.val,0)}</td><td><button type="button" class="ghost" data-cal="${i}">Quitar</button></td></tr>`}).join('')||'<tr><td colspan="4">Todavía no cargaste ningún papel.</td></tr>';
+  return `<tr><td class="tk">${esc(r.t)}</td><td>${n2(r.n,0)}</td><td>${r.pc>0?n2(r.pc,2):'–'}</td><td>${f.ph?n2(f.ph,2):'–'}</td><td>${f.val==null?'–':pre+n2(f.val,0)}</td><td class="${res==null?'':res>=0?'pos':'neg'}">${res==null?'–':(res>=0?'+':'−')+pre+n2(Math.abs(res),0)+` (${res>=0?'+':'−'}${pct(Math.abs(res/cost),1)})`}</td><td>${f.r!=null?pct(f.r)+' '+f.rt:'–'}</td><td><button type="button" class="ghost" data-cal="${i}">Quitar</button></td></tr>`}).join('')||'<tr><td colspan="8">Todavía no cargaste ningún papel.</td></tr>';
  const ks=Object.keys(meses).sort(),hoy=s.toISOString().slice(0,7),lim=new Date(Date.UTC(s.getUTCFullYear()+1,s.getUTCMonth(),1)).toISOString().slice(0,7);
  let u12=0;for(const k of ks)if(k<lim)u12+=meses[k].usd;
- $('#calKpi').innerHTML=CAL.length?`<div class="card"><div class="small mute">Valor de tu cartera hoy</div><b>US$ ${n2(vu,0)}</b>${va?` + <b>$ ${n2(va,0)}</b>`:''}</div><div class="card"><div class="small mute">Cobros en dólares, próximos 12 meses</div><b>US$ ${n2(u12,0)}</b></div><div class="card"><div class="small mute">Promedio por mes</div><b>US$ ${n2(u12/12,0)}</b></div>`:'';
+ const card=(l,v)=>`<div class="card"><div class="small mute">${l}</div><b>${v}</b></div>`,sg=(v,p)=>(v>=0?'+':'−')+p+n2(Math.abs(v),0);
+ $('#calKpi').innerHTML=CAL.length?card('Valor hoy',`US$ ${n2(vu,0)}${va?` + $ ${n2(va,0)}`:''}`)+(cu||ca?card('Resultado (sobre lo que cargaste precio)',[cu?`<span class="${vuc-cu>=0?'pos':'neg'}">${sg(vuc-cu,'US$ ')} (${pct((vuc-cu)/cu,1)})</span>`:'',ca?`<span class="${vac-ca>=0?'pos':'neg'}">${sg(vac-ca,'$ ')} (${pct((vac-ca)/ca,1)})</span>`:''].filter(Boolean).join(' · ')):'')+(wu?card('TIR promedio en dólares',pct(ru/wu))+card('Duración promedio (dólares)',n2(du/wu)+' años'):'')+card('Cobros en dólares, próximos 12 meses',`US$ ${n2(u12,0)}`)+card('Promedio por mes',`US$ ${n2(u12/12,0)}`):'';
  const mx=Math.max(1,...ks.map(k=>meses[k].usd)),nm=k=>{const [y,m]=k.split('-');return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]+'-'+y.slice(2)};
  const lista=[];if(CAL.length){for(let i=0;i<24;i++){const k=new Date(Date.UTC(s.getUTCFullYear(),s.getUTCMonth()+i,1)).toISOString().slice(0,7);lista.push(k)}for(const k of ks)if(!lista.includes(k)&&k>=hoy)lista.push(k)}
  $('#calMes tbody').innerHTML=lista.sort().slice(0,48).map(k=>{const m=meses[k]||{usd:0,ars:0,de:{}};if(!m.usd&&!m.ars)return `<tr><td>${nm(k)}</td><td class="mute">sin cobros</td><td>–</td><td></td></tr>`;return `<tr><td>${nm(k)}</td><td>${m.usd?`<span style="display:inline-block;height:10px;border-radius:3px;background:#7be0a8;width:${Math.round(m.usd/mx*120)}px;margin-right:6px"></span>US$ ${n2(m.usd,0)}`:'–'}</td><td>${m.ars?'$ '+n2(m.ars,0):'–'}</td><td class="small">${Object.keys(m.de).join(' · ')}</td></tr>`}).join('')||'';}
-$('#calAdd').addEventListener('click',()=>{const t=$('#calT').value,n=+$('#calN').value;if(!t||!(n>0))return;const r=CAL.find(x=>x.t===t);if(r)r.n+=n;else CAL.push({t,n});calSave();renderCal()});
+$('#calAdd').addEventListener('click',()=>{const t=$('#calT').value,n=+$('#calN').value,pc=+String($('#calPC').value).replace(',','.')||0;if(!t||!(n>0))return;const r=CAL.find(x=>x.t===t);
+ if(r){if(pc>0||r.pc>0){const a=r.pc>0?r.pc:pc,b=pc>0?pc:r.pc;r.pc=(r.n*a+n*b)/(r.n+n)}r.n+=n}else CAL.push(pc>0?{t,n,pc}:{t,n});$('#calPC').value='';calSave();renderCal()});
 $('#calList').addEventListener('click',e=>{const i=e.target.dataset.cal;if(i==null)return;CAL.splice(+i,1);calSave();renderCal()});
 function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
