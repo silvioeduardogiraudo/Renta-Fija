@@ -11,6 +11,8 @@ ONS = ["YMCXD","YM34D","YM38D","YM39D","YM43D","YM44D","VSCXD","VSCVD","VSCRD","
        "MGCRD","MGCOD","MGCMD","MGCND","MGCTD","MGCVD","MGCQD","IRCPD","IRCOD","IRCFD","IRCJD",
        "PLC3D","PLC7D","PLC4D","TTCAD","TTCDD","TTCBD","NPCDD","NPCED","RUCED","RUCDD","DNCAD","DNCBD","TLCPD","TLCTD","TLCMD","PN43D","PN35D","PN37D","TSC4D","TSC3D","GN49D","CACDD","CAC5D"]
 
+SOB_ARS = ["GD29","GD30","GD35","GD38","GD41","GD46","AL29","AL30","AL35","AE38","AL41","AO27","AO28","AN29","AO29"]
+
 def token():
     r = requests.post(f"{BASE}/token", data={
         "username": os.environ["IOL_USER"], "password": os.environ["IOL_PASS"],
@@ -70,6 +72,7 @@ def main():
     usd = {s[:-1]: p for s in USD if (p := precio(tk, s))}
     ars = {s: p for s in ARS if (p := precio(tk, s))}
     ons = {s: p for s in ONS if (p := precio(tk, s))}
+    sobars = {s: p for s in SOB_ARS if (p := precio(tk, s))}
     print("USD:", usd); print("ARS:", ars)
     if not usd and not ars:
         sys.exit("No se obtuvo ningún precio; no se actualiza el archivo.")
@@ -87,7 +90,7 @@ def main():
         except Exception:
             dol = None
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars}, f, indent=1)
 
 if __name__ == "__main__":
     main()

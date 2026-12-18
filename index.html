@@ -65,6 +65,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
 .comp span{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#0a2540;white-space:nowrap;overflow:hidden}
 .lock li{margin:4px 0}
 [hidden]{display:none!important}
+h4.sub{margin:18px 0 4px;font-size:15px}
 .calif{font-weight:600;white-space:nowrap}.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}.pill.g{background:#d7f3e4;color:#16774a}.pill.a{background:#fbecd2;color:#9a5d00}.pill.r{background:#ffe0e8;color:#b3204d}
 </style>
 </head>
@@ -134,6 +135,30 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
     <p class="small mute" id="empAct"></p>
     <div class="row2"><label>Empresa<select id="empSel"></select></label></div>
     <div id="empBox"></div>
+   </div>
+   <div class="pro" style="margin-top:20px">
+    <h3>Arbitrajes: cuándo conviene cambiar de papel</h3>
+    <p class="small mute">Comparaciones con los precios del día. Antes de operar, verificá precio y volumen en tu broker: algunos papeles operan poco y su último precio puede estar viejo.</p>
+    <h4 class="sub">1. Ley argentina contra ley Nueva York</h4>
+    <p class="small mute">Mismo flujo de pagos, distinta ley. La diferencia de TIR es lo que el mercado paga por tener la ley argentina, que da menos protección legal.</p>
+    <div class="scroll"><table id="arbLey"><thead><tr><th>Par</th><th>TIR ley argentina</th><th>TIR ley NY</th><th>Diferencia</th><th>Lectura</th></tr></thead><tbody></tbody></table></div>
+    <h4 class="sub">2. ¿Por qué bono conviene hacer el dólar MEP?</h4>
+    <p class="small mute">Comprás el bono en pesos y lo vendés en dólares (o al revés). El dólar que resulta de cada bono es distinto: para comprar dólares conviene el más barato; para venderlos, el más caro.</p>
+    <div class="scroll"><table id="arbMep"><thead><tr><th>Bono</th><th>Precio en pesos</th><th>Precio en dólares</th><th>Dólar MEP que resulta</th><th></th></tr></thead><tbody></tbody></table></div>
+    <h4 class="sub">3. ONs de la misma empresa que rinden más por el mismo plazo</h4>
+    <p class="small mute">Si tenés la primera, podés pasarte a la segunda: misma empresa, plazo igual o más corto y más tasa.</p>
+    <div class="scroll"><table id="arbOn"><thead><tr><th>Salir de</th><th>Entrar en</th><th>Duración</th><th>TIR</th><th>Ganás</th><th>Lámina de la nueva</th></tr></thead><tbody></tbody></table></div>
+   </div>
+   <div class="pro" style="margin-top:20px">
+    <h3>Simulador: ¿qué pasa con tus bonos si el riesgo país sube o baja?</h3>
+    <p class="small mute">Si el riesgo país baja 100 puntos, la TIR de los bonos baja más o menos 1% y su precio sube. Cuanto más largo el bono (más duración), más se mueve.</p>
+    <div class="row2">
+     <label>Riesgo país <b id="rpTxt"></b><input type="range" id="rpDelta" min="-400" max="400" step="25" value="-200" style="width:260px"></label>
+     <label>Si tenés (USD)<input type="number" id="rpMonto" value="10000" step="1000" min="0"></label>
+     <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="rpOns"> Incluir ONs</label>
+    </div>
+    <div class="scroll"><table id="rpTbl"><thead><tr><th>Bono</th><th>Duración</th><th>TIR hoy</th><th>TIR nueva</th><th>Precio hoy</th><th>Precio nuevo</th><th>Variación</th><th>Con tu monto</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">Cálculo con todos los pagos futuros de cada bono. Supone que la TIR de todos se mueve lo mismo; en la práctica las ONs suelen moverse menos que los soberanos.</p>
    </div>
    <div class="pro" style="margin-top:20px">
     <h3>Liquidez por plazo</h3>
@@ -656,7 +681,27 @@ function renderEmpresas(){const box=$('#empBox');if(!EMPRESAS||!EMPRESAS.empresa
  <div class="scroll"><table><thead><tr><th colspan="2">Último balance: ${esc(e.periodo||'–')}</th></tr></thead><tbody>${(e.metricas||[]).map(m=>`<tr><td>${esc(m[0])}</td><td><b>${esc(m[1])}</b></td></tr>`).join('')}</tbody></table></div>
  ${e.vigilar?`<p class="small" style="margin-top:8px"><b>A mirar:</b> ${esc(e.vigilar)}</p>`:''}
  <p class="small mute" style="margin-top:6px">Próximo balance: ${esc(e.proximo||'–')}${ons?` · Sus ONs en la plataforma: ${ons}`:''}${e.fuente?` · Fuente: ${esc(e.fuente)}`:''}</p>`;}
-function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderLiquidez()}
+
+let SOBARS={};
+function pvAt(a,y,s){return a.fut.reduce((t,f)=>t+f.tot/Math.pow(1+y,(f.d-s)/864e5/365),0)}
+function renderArb(){const s=liq(),sg=v=>(v>=0?'+':'−')+pct(Math.abs(v));
+ const A=t=>{const b=BONDS.find(x=>x.t===t);return b?analyze(b,priceOf(t),s):null};
+ const ley=[['AL29','GD29'],['AL30','GD30'],['AL35','GD35'],['AE38','GD38'],['AL41','GD41']].map(([l,n])=>{const a=A(l),b=A(n);return a&&b?{l,n,a,b,d:a.y-b.y}:null}).filter(Boolean);
+ const dMax=Math.max(...ley.map(o=>o.d)),dMin=Math.min(...ley.map(o=>o.d));
+ $('#arbLey tbody').innerHTML=ley.map(o=>{const lec=o.d<.003?'Casi no hay premio: conviene ley NY, más protegida por lo mismo':o.d===dMax?'El mayor premio: el mejor par para pasarse de ley NY a ley argentina':o.d===dMin?'El menor premio: el mejor par para pasarse de ley argentina a ley NY':'';
+  return `<tr><td class="tk">${o.l} / ${o.n}</td><td>${pct(o.a.y)}</td><td>${pct(o.b.y)}</td><td class="${o.d>0?'pos':'neg'}">${sg(o.d)}</td><td class="small">${lec}</td></tr>`}).join('');
+ const mep=BONDS.map(b=>{const pa=SOBARS[b.t],pu=priceOf(b.t);return pa>0&&pu>0?{t:b.t,pa,pu,m:pa/pu}:null}).filter(Boolean).sort((x,y)=>x.m-y.m);
+ $('#arbMep tbody').innerHTML=mep.length?mep.map((o,i)=>`<tr><td class="tk">${o.t}</td><td>$ ${n2(o.pa,2)}</td><td>US$ ${n2(o.pu,2)}</td><td><b>$ ${n2(o.m,2)}</b></td><td class="small ${i===0?'pos':i===mep.length-1?'neg':''}">${i===0?'el más barato para comprar dólares':i===mep.length-1?'el más caro: conviene para vender dólares':''}</td></tr>`).join(''):'<tr><td colspan="5">Los precios en pesos de los bonos se cargan con la próxima actualización automática.</td></tr>';
+ const on=ONS.map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);return a&&a.y>0&&a.y<.3?{t:b.t,e:b.on.e,y:a.y,md:a.md,lam:b.on.lam}:null}).filter(Boolean),out=[];
+ for(const x of on){let best=null;for(const z of on){if(z.e!==x.e||z.t===x.t)continue;if(z.md<=x.md+.25&&z.y>=x.y+.0075&&(!best||z.y>best.y))best=z}if(best)out.push({x,z:best,g:best.y-x.y})}
+ out.sort((a,b)=>b.g-a.g);
+ $('#arbOn tbody').innerHTML=out.length?out.slice(0,12).map(o=>`<tr><td><span class="tk">${o.x.t}</span> <span class="small mute">${esc(o.x.e)}</span></td><td class="tk">${o.z.t}</td><td>${n2(o.x.md)} → ${n2(o.z.md)}</td><td>${pct(o.x.y)} → ${pct(o.z.y)}</td><td class="pos">+${pct(o.g)}</td><td>${o.z.lam?n2(o.z.lam,0):'<span class="mute">a confirmar</span>'}</td></tr>`).join(''):'<tr><td colspan="6">Hoy no hay diferencias grandes entre ONs de la misma empresa.</td></tr>';}
+function renderRP(){const s=liq(),dl=+$('#rpDelta').value,M=Math.max(0,+$('#rpMonto').value||0);
+ $('#rpTxt').textContent=dl===0?'sin cambios':(dl<0?'baja ':'sube ')+Math.abs(dl)+' puntos';
+ const list=[...BONDS,...($('#rpOns').checked?ONS:[])];
+ const rows=list.map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);if(!a)return null;const y2=a.y+dl/1e4,P2=pvAt(a,y2,s);return{t:b.t,on:!!b.on,md:a.md,y:a.y,y2,P,P2,v:P2/P-1}}).filter(Boolean).sort((a,b)=>a.md-b.md);
+ $('#rpTbl tbody').innerHTML=rows.map(r=>`<tr><td class="tk">${r.t}${r.on?' <span class="small mute">ON</span>':''}</td><td>${n2(r.md)}</td><td>${pct(r.y)}</td><td>${pct(r.y2)}</td><td>${n2(r.P)}</td><td>${n2(r.P2)}</td><td class="${r.v>=0?'pos':'neg'}">${r.v>=0?'+':'−'}${pct(Math.abs(r.v))}</td><td class="${r.v>=0?'pos':'neg'}">${r.v>=0?'+':'−'}US$ ${n2(Math.abs(M*r.v),0)}</td></tr>`).join('');}
+function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderArb();renderRP();renderLiquidez()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
@@ -680,7 +725,7 @@ $('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button
  $('#admMsg').textContent='Guardando…';const {error}=await sb.from('suscriptores').update(upd).eq('user_id',r.user_id);
  $('#admMsg').textContent=error?'Error: '+error.message:`Listo: ${r.email} actualizado.`;renderAdmin()});
 {const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
-for(const id of ['#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
+for(const id of ['#rpDelta','#rpMonto','#rpOns','#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
 proRefresh();
 
@@ -690,6 +735,7 @@ fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v}
  if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
+ if(j.sobars)for(const [t,v] of Object.entries(j.sobars))if(v>0)SOBARS[t]=+v;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{});
