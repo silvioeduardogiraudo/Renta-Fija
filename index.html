@@ -159,6 +159,9 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     </div>
     <h4 class="sub">Tasa fija contra CER</h4>
     <div class="scroll"><table id="exCer"><thead><tr><th>Vence</th><th>Tasa fija</th><th>CER</th><th>Inflación que espera el mercado</th><th>Con tu escenario: tasa fija</th><th>Con tu escenario: CER</th><th>Conviene</th></tr></thead><tbody></tbody></table></div>
+    <h4 class="sub">CER contra TAMAR (2027 a 2029)</h4>
+    <div class="scroll"><table id="exTam"><thead><tr><th>Vence</th><th>TAMAR o dual</th><th>CER</th><th>Inflación que hace empatar</th><th>Con tu escenario: TAMAR</th><th>Con tu escenario: CER</th><th>Conviene</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">La TAMAR se supone constante en el nivel actual. En los duales se compara la pata TAMAR: si la inflación termina siendo alta, el dual igual paga CER, así que no pierde contra el bono CER (salvo diferencias de precio).</p>
     <h4 class="sub">Tasa fija contra dólar linked</h4>
     <div class="scroll"><table id="exDl"><thead><tr><th>Vence</th><th>Tasa fija</th><th>Dólar linked</th><th>Dólar oficial que espera el mercado</th><th>Con tu escenario: tasa fija</th><th>Con tu escenario: dólar linked</th><th>Conviene</th></tr></thead><tbody></tbody></table></div>
     <p class="small mute">Se compara cada bono con la letra a tasa fija de vencimiento más cercano (hasta 45 días de diferencia). Cálculo aproximado: el CER se ajusta con 10 días hábiles de rezago y el dólar linked con el dólar oficial A3500 de 3 días hábiles antes del pago. No incluye comisiones.</p>
@@ -761,6 +764,10 @@ function renderExpect(){const s=liq(),M=Math.max(0,+$('#exMonto').value||0),im=(
   const d=(o.i.v-s)/864e5,t=d/365,mo=d/30.4167,pa=(1+f.i.r)/(1+o.i.r)-1,pm=Math.pow(1+pa,1/12)-1;
   const vf=M*Math.pow(1+f.i.r,t),vc=M*Math.pow(1+o.i.r,t)*Math.pow(1+im,mo);
   return `<tr><td>${fd(o.i.v)}</td><td><span class="tk">${f.t}</span> ${pct(f.i.r)}</td><td><span class="tk">${o.t}</span> ${o.i.r>=0?'+':'−'}${pct(Math.abs(o.i.r))} real</td><td><b>${pct(pm)} mensual</b> <span class="small mute">(${pct(pa)} anual)</span></td><td>${fmt$(vf)}</td><td>${fmt$(vc)}</td><td>${win(vf,vc,'Tasa fija','CER')}<div class="small mute">CER gana si la inflación supera ${pct(pm)} mensual</div></td></tr>`}).join('');
+ const ceres=CER.filter(c=>!c.pagos).map(c=>({t:c.t,i:infoActivo(c.t)})).filter(o=>o.i.r!=null&&o.i.v>s);
+ $('#exTam tbody').innerHTML=TAMARS.map(q=>{const a=tamCalc(q,s);if(!a)return'';let c=null;for(const o of ceres){const g=Math.abs(o.i.v-q.v)/864e5;if(g<=60&&(!c||g<c.g))c={...o,g}}if(!c)return'';
+  const t=a.d/365,mo=a.d/30.4167,pa=(1+a.r)/(1+c.i.r)-1,pm=Math.pow(1+pa,1/12)-1,vt=M*Math.pow(1+a.r,t),vc=M*Math.pow(1+c.i.r,t)*Math.pow(1+im,mo),dual=q.tipo!=='TAMAR';
+  return `<tr><td>${fd(q.v)}</td><td><span class="tk">${q.t}</span> ${pct(a.r)}${dual?' <span class="small mute">dual</span>':''}</td><td><span class="tk">${c.t}</span> ${c.i.r>=0?'+':'−'}${pct(Math.abs(c.i.r))} real</td><td><b>${pct(pm)} mensual</b> <span class="small mute">(${pct(pa)} anual)</span></td><td>${fmt$(vt)}</td><td>${fmt$(vc)}</td><td>${dual?`<b class="pos">Dual</b><div class="small mute">${vc>vt?'con esa inflación paga CER':'paga TAMAR; si la inflación supera '+pct(pm)+' mensual, pasa a pagar CER'}</div>`:win(vt,vc,'TAMAR','CER')+`<div class="small mute">CER gana si la inflación supera ${pct(pm)} mensual</div>`}</td></tr>`}).join('')||'<tr><td colspan="7">No hay pares con vencimientos parecidos.</td></tr>';
  $('#exCer tbody').innerHTML=rows||'<tr><td colspan="7">No hay pares con vencimientos parecidos.</td></tr>';
  const dl=[];const x=infoActivo('D31M7');if(x&&x.P&&A3500){const v=x.v,f=near(v),d=(v-s)/864e5,pu=x.P/A3500;if(f&&d>0&&pu>50&&pu<160){
   const rd=Math.pow(100/pu,365/d)-1,t=d/365,mo=d/30.4167,da=(1+f.i.r)/(1+rd)-1,dme=Math.pow(1+da,1/12)-1,dol=A3500*Math.pow(1+da,t);
