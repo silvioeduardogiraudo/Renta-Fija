@@ -115,7 +115,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
    <div class="pro" id="adminBox" style="margin:0 0 20px" hidden>
     <h3>Administrar suscriptores</h3>
     <p class="small mute">Solo lo ves vos. Cada persona que se registra entra con 7 días de prueba gratis.</p>
-    <div class="scroll"><table id="admTbl"><thead><tr><th>Mail</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+    <div class="ctl" style="margin:0 0 10px"><label>Buscar<input type="text" id="admQ" placeholder="mail o nombre"></label><label>Mostrar<select id="admF"><option value="todos">Todos</option><option value="prueba">En prueba</option><option value="pagos">Pagos activos</option><option value="vencidos">Vencidos / inactivos</option></select></label></div>
+    <p class="small" id="admCnt" style="margin:0 0 8px"></p>
+    <div class="scroll"><table id="admTbl"><thead><tr><th>Mail</th><th>Plan</th><th>Estado</th><th>Vence</th><th>Días</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
     <div class="msg" id="admMsg"></div>
    </div>
    <div class="pro">
@@ -331,11 +333,11 @@ function onFlows(o){const mat=pD(o.mat),ds=[];let d=pD(o.d1),k=0;while(d<mat){ds
 const ONS=ONS_DEF.map(o=>{MAT[o.t]=pD(o.mat);SAMPLE[o.t]=o.p;return{t:o.t,ley:o.ley,k:o.t,fl:onFlows(o),on:o}});
 const PESOS=[
  {t:'T15E7',tipo:'BONCAP',v:D(2027,1,15),f:161.104,p:156.65},
- {t:'S16F7',tipo:'LECAP',v:D(2027,2,16)},
+ {t:'S16F7',tipo:'LECAP',v:D(2027,2,16),f:105.668,p:101.428},
  {t:'T30A7',tipo:'BONCAP',v:D(2027,4,30),f:157.33,p:140.98,est:1},
  {t:'T31Y7',tipo:'BONCAP',v:D(2027,5,31),f:151.58,p:132.282,est:1},
  {t:'T30J7',tipo:'BONCAP',v:D(2027,6,30),f:156.06,p:132.8,est:1},
- {t:'S16L7',tipo:'LECAP',v:D(2027,7,16)},
+ {t:'S16L7',tipo:'LECAP',v:D(2027,7,16),f:120.444,p:103.0},
  {t:'TMG28',tipo:'TAMAR',v:D(2028,8,31),f:205.848,p:109.5,est:1}
 ];
 /* CER: base = CER inicial de emisión (cada 100 VN se paga 100 x CER(vto-10)/base) */
@@ -602,7 +604,7 @@ $('#proSetPass').addEventListener('click',async()=>{const {error}=await sb.auth.
 for(const id of ['#proOut1','#proOut2'])$(id).addEventListener('click',async e=>{e.preventDefault();await sb.auth.signOut();show('proLogin')});
 
 /* datos de cada activo para carteras y liquidez */
-const TIPO_EXTRA={};
+let A3500=null;const EXTRA={D31M7:{tipo:'Dólar linked',v:'2027-03-31',rTxt:'≈ 5,4% + dólar oficial (licit. dic-26)'},TMVE8:{tipo:'Dual TAMAR/DL',v:'2028-01-31',rTxt:'el mayor: TAMAR o dólar + ≈ 6,6% (licit.)'}};const TIPO_EXTRA={};
 function infoActivo(t){const s=liq();
  const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
  if(b){const P=priceOf(t),a=analyze(b,P,s);return{tipo:b.on?'ON USD':'Soberano USD',mon:'USD',P,r:a?a.y:null,rTxt:a?pct(a.y)+' TIR USD':'–',next:a?a.next.d:null,v:MAT[b.k]}}
@@ -610,8 +612,11 @@ function infoActivo(t){const s=liq();
  if(q){const F=vf[t]??q.f,P=pp[t]??q.p,d=Math.round((q.v-s)/864e5);const r=F>0&&P>0&&d>0?Math.pow(F/P,365/d)-1:null;return{tipo:q.tipo==='TAMAR'?'TAMAR':'Tasa fija',mon:'ARS',P,r,rTxt:r!=null?pct(r)+' TIREA':'–',next:q.v,v:q.v,F}}
  const c=CER.find(x=>x.t===t);
  if(c){const a=cerCalc(c,s);return{tipo:'CER',mon:'ARS',P:a?a.P:null,r:a?a.r:null,rTxt:a?pct(a.r)+' real':'–',next:c.v,v:c.v,cer:c}}
+ const x=EXTRA[t];if(x){const v=pD(x.v),P=pp[t]??x.P??null,d=Math.round((v-s)/864e5);let rTxt=x.rTxt;
+  if(P&&A3500&&d>0){const pu=P/A3500;if(pu>50&&pu<160){const r=Math.pow(100/pu,365/d)-1;rTxt=(t==='TMVE8'?'pata dólar: ':'')+'dólar oficial '+(r>=0?'+ ':'− ')+pct(Math.abs(r))+' anual'}}
+  return{tipo:x.tipo,mon:'ARS',P,r:null,rTxt,next:v,v}}
  return{tipo:TIPO_EXTRA[t]||'–',mon:'ARS',P:null,r:null,rTxt:'dato en carga',next:null,v:null}}
-const COMP_COL={'Tasa fija':'#8fd3ff','CER':'#c9b8ff','TAMAR':'#ffd18f','ON USD':'#ff9ab5','Soberano USD':'#b7f0c8'};
+const COMP_COL={'Dólar linked':'#9fe0e0','Dual TAMAR/DL':'#ffe08f','Tasa fija':'#8fd3ff','CER':'#c9b8ff','TAMAR':'#ffd18f','ON USD':'#ff9ab5','Soberano USD':'#b7f0c8'};
 function initCarteras(){if(!CARTERAS)return;const sel=$('#carPerfil');if(!sel.options.length)sel.innerHTML=CARTERAS.perfiles.map((p,i)=>`<option value="${i}">${esc(p.perfil)}</option>`).join('');
  $('#carAct').textContent=`Actualizada el ${String(CARTERAS.actualizado||'').split('-').reverse().join('/')}`+(CARTERAS.perfiles[+sel.value||0]?.horizonte?` · horizonte ${CARTERAS.perfiles[+sel.value||0].horizonte}`:'');}
 function renderCarteras(){if(!CARTERAS){$('#carTbl tbody').innerHTML='<tr><td colspan="8">Todavía no hay carteras cargadas.</td></tr>';return}
@@ -635,11 +640,19 @@ function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderLiquide
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
- const hoy=new Date().toISOString().slice(0,10);
- $('#admTbl tbody').innerHTML=(rows||[]).map(r=>{const ok=r.activo&&(!r.vence||r.vence>=hoy);
-  return `<tr><td>${esc(r.email||'')}</td><td>${esc(r.plan||'–')}</td><td class="${ok?'pos':'neg'}">${ok?'Activo':'Inactivo'}</td><td>${r.vence?esc(r.vence.split('-').reverse().join('/')):'–'}</td>
-  <td><button type="button" class="ghost" data-act="mes" data-id="${esc(r.user_id)}">+1 mes</button> <button type="button" class="ghost" data-act="anio" data-id="${esc(r.user_id)}">+1 año</button> <button type="button" class="ghost" data-act="off" data-id="${esc(r.user_id)}">Desactivar</button></td></tr>`}).join('')||'<tr><td colspan="5">Todavía no hay registrados.</td></tr>';
- window._admRows=rows||[];}
+ window._admRows=rows||[];drawAdmin();}
+function admEstado(r){const hoy=new Date().toISOString().slice(0,10);const ok=r.activo&&(!r.vence||r.vence>=hoy);return !ok?'vencidos':(r.plan==='prueba'?'prueba':'pagos')}
+function drawAdmin(){const rows=window._admRows||[],q=($('#admQ').value||'').trim().toLowerCase(),f=$('#admF').value,hoy=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z');
+ const c={prueba:0,pagos:0,vencidos:0};rows.forEach(r=>c[admEstado(r)]++);
+ $('#admCnt').innerHTML=`<b>${rows.length}</b> registrados · <span class="pos">${c.prueba} en prueba</span> · <span class="pos">${c.pagos} pagos activos</span> · <span class="neg">${c.vencidos} vencidos</span>`;
+ const dias=r=>r.vence?Math.round((new Date(r.vence+'T00:00:00Z')-hoy)/864e5):null;
+ const lista=rows.filter(r=>(f==='todos'||admEstado(r)===f)&&(!q||String(r.email||'').toLowerCase().includes(q)))
+  .sort((a,b)=>{const ea=admEstado(a)==='vencidos',eb=admEstado(b)==='vencidos';if(ea!==eb)return ea?1:-1;const da=dias(a),db=dias(b);return (da??1e9)-(db??1e9)});
+ const lbl={prueba:'En prueba',pagos:'Activo',vencidos:'Vencido'};
+ $('#admTbl tbody').innerHTML=lista.map(r=>{const e=admEstado(r),d=dias(r);
+  return `<tr><td>${esc(r.email||'')}</td><td>${esc(r.plan||'–')}</td><td class="${e==='vencidos'?'neg':'pos'}">${lbl[e]}</td><td>${r.vence?esc(r.vence.split('-').reverse().join('/')):'–'}</td><td class="${d!=null&&d<=3&&e!=='vencidos'?'neg':''}">${d==null?'–':(d<0?'hace '+(-d):d)}</td>
+  <td><button type="button" class="ghost" data-act="mes" data-id="${esc(r.user_id)}">+1 mes</button> <button type="button" class="ghost" data-act="anio" data-id="${esc(r.user_id)}">+1 año</button> <button type="button" class="ghost" data-act="off" data-id="${esc(r.user_id)}">Desactivar</button></td></tr>`}).join('')||'<tr><td colspan="6">'+(rows.length?'No hay nadie con ese filtro.':'Todavía no hay registrados.')+'</td></tr>';}
+$('#admQ').addEventListener('input',drawAdmin);$('#admF').addEventListener('input',drawAdmin);
 $('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const r=(window._admRows||[]).find(x=>x.user_id===b.dataset.id);if(!r)return;
  let upd;if(b.dataset.act==='off')upd={activo:false};else{const hoy=new Date();const base=r.activo&&r.vence&&new Date(r.vence+'T00:00:00')>hoy?new Date(r.vence+'T00:00:00'):hoy;
   if(b.dataset.act==='mes')base.setMonth(base.getMonth()+1);else base.setFullYear(base.getFullYear()+1);
@@ -655,7 +668,7 @@ all();
 fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
  if(!j)return;
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
- for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v}
+ if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v}
  if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();

@@ -5,7 +5,7 @@ import json, os, sys, datetime, requests
 BASE = "https://api.invertironline.com"
 USD = ["GD29D","GD30D","GD35D","GD38D","GD41D","GD46D","AL29D","AL30D","AL35D","AE38D","AL41D","AO27D","AO28D","AN29D","AO29D"]
 ARS = ["T15E7","S16F7","T30A7","T31Y7","T30J7","S16L7",
-       "TZXM7","TZXA7","TZXY7","TZX27","TZXS7","TZXO7","TZXD7","TZXM8","TZX28","TZXS8","TZXD8","TZXM9","TX28","TMG28"]
+       "TZXM7","TZXA7","TZXY7","TZX27","TZXS7","TZXO7","TZXD7","TZXM8","TZX28","TZXS8","TZXD8","TZXM9","TX28","TMG28","D31M7","TMVE8"]
 
 ONS = ["YMCXD","YM34D","YM38D","YM39D","YM43D","YM44D","VSCXD","VSCVD","VSCRD","VSCPD",
        "MGCRD","MGCOD","MGCMD","MGCND","MGCTD","MGCVD","MGCQD","IRCPD","IRCOD","IRCFD","IRCJD",
@@ -35,27 +35,35 @@ def precio(tk, sym):
     print(sym, "sin precio")
     return None
 
-def cer():
-    """Serie del CER (BCRA, variable 30) de los últimos 40 días y los próximos 40 (el BCRA lo publica por adelantado)."""
+def serie_bcra(var, nombre, atras=40, adelante=40):
+    """Serie de una variable del BCRA (30 = CER, 5 = dólar mayorista Com. A 3500)."""
     hoy = datetime.date.today()
-    desde, hasta = (hoy - datetime.timedelta(days=40)).isoformat(), (hoy + datetime.timedelta(days=40)).isoformat()
+    desde, hasta = (hoy - datetime.timedelta(days=atras)).isoformat(), (hoy + datetime.timedelta(days=adelante)).isoformat()
     for ver in ("v4.0", "v3.0"):
-        url = f"https://api.bcra.gob.ar/estadisticas/{ver}/monetarias/30?desde={desde}&hasta={hasta}&limit=1000"
+        url = f"https://api.bcra.gob.ar/estadisticas/{ver}/monetarias/{var}?desde={desde}&hasta={hasta}&limit=1000"
         for verify in (True, False):
             try:
                 r = requests.get(url, timeout=30, verify=verify)
                 if r.status_code != 200:
-                    print("BCRA", ver, r.status_code); break
+                    print("BCRA", nombre, ver, r.status_code); break
                 res = r.json().get("results", [])
                 filas = res[0].get("detalle", res) if res and "detalle" in res[0] else res
                 serie = {f["fecha"][:10]: float(f["valor"]) for f in filas if "fecha" in f and "valor" in f}
                 if serie:
-                    print("CER:", len(serie), "datos, último", max(serie), serie[max(serie)])
+                    print(nombre + ":", len(serie), "datos, último", max(serie), serie[max(serie)])
                     return serie
             except Exception as e:
-                print("BCRA", ver, "verify" if verify else "sin verify", "error:", e)
-    print("No se pudo obtener el CER")
+                print("BCRA", nombre, ver, "verify" if verify else "sin verify", "error:", e)
+    print("No se pudo obtener", nombre)
     return {}
+
+def cer():
+    return serie_bcra(30, "CER")
+
+def a3500():
+    s = serie_bcra(5, "A3500", atras=15, adelante=0)
+    if not s: return None
+    f = max(s); return {"fecha": f, "valor": s[f]}
 
 def main():
     tk = token()
@@ -72,8 +80,14 @@ def main():
             serie = json.load(open("prices.json")).get("cer", {})
         except Exception:
             serie = {}
+    dol = a3500()
+    if not dol:
+        try:
+            dol = json.load(open("prices.json")).get("a3500")
+        except Exception:
+            dol = None
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol}, f, indent=1)
 
 if __name__ == "__main__":
     main()
