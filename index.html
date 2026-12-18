@@ -251,6 +251,10 @@ h4.sub{margin:18px 0 4px;font-size:15px}
    <h2 style="margin-top:28px">Bonos CER y LECER (ajustan por inflación)</h2>
    <p class="small mute">TIR real: lo que rinden por encima de la inflación. Hacé clic en uno para ver cuánto cobrarías según la inflación que esperes. <span id="cerNote"></span></p>
    <div class="scroll"><table id="cer"><thead><tr><th>Ticker</th><th>Vence</th><th>Precio $</th><th>Valor técnico</th><th>Paridad</th><th>TIR real</th><th>Dur. mod.</th><th>Días</th></tr></thead><tbody></tbody></table></div>
+   <h2 style="margin-top:24px">Bonos TAMAR y duales CER/TAMAR</h2>
+   <p class="small mute">Pagan todo al vencimiento. Los TAMAR capitalizan la tasa que pagan los bancos por depósitos grandes (más un margen); los duales pagan lo que resulte mayor entre CER y TAMAR + margen. La TIR es una <b>estimación suponiendo que la TAMAR se mantiene en el nivel actual</b>: si las tasas suben, rinden más; si bajan, menos (en los duales, el CER pone un piso).</p>
+   <div class="scroll"><table id="tamar"><thead><tr><th>Ticker</th><th>Tipo</th><th>Vence</th><th>Precio $</th><th>Valor técnico (est.)</th><th>Paridad</th><th>TIR est.</th><th>TEM est.</th><th>Días</th></tr></thead><tbody></tbody></table></div>
+   <p class="small mute">Valor técnico y pago final estimados a partir de datos de mercado del 18/12/2026; se recalibran periódicamente.</p>
    <h2 style="margin-top:24px">Próximos a sumar</h2>
    <div id="pend"></div>
   </div>
@@ -603,7 +607,26 @@ function renderONs(){const s=liq(),emp=$('#onEmp').value;
   <td><input inputmode="decimal" data-p="${b.t}" value="${n2(P)}" aria-label="Precio ${b.t}"></td>
   <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td>${pct(b.on.r,2)}</td>
   <td>${b.on.lam?n2(b.on.lam,0):'<span class="mute">a confirmar</span>'}</td><td>${b.on.ley}</td><td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.t])}</td></tr>`}).join('');}
-function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER();renderONs();if(typeof renderPro==='function')renderPro()}
+
+/* TAMAR y duales: vt0 = valor técnico al 21/12/2026; g = capitalización mensual implícita (TAMAR actual + margen) */
+const TAMARS=[
+ {t:'TMF27',tipo:'TAMAR',v:D(2027,2,26),vt0:131.119,g:.02245,p:131.348},
+ {t:'TML27',tipo:'TAMAR',v:D(2027,7,30),vt0:116.374,g:.02304,p:115.65},
+ {t:'TMG27',tipo:'TAMAR',v:D(2027,8,31),vt0:126.907,g:.02237,p:125.25},
+ {t:'TMF28',tipo:'TAMAR',v:D(2028,2,25),vt0:127.963,g:.02281,p:119},
+ {t:'TMG28',tipo:'TAMAR',v:D(2028,8,31),vt0:129.095,g:.02323,p:111.4},
+ {t:'TXMJ8',tipo:'Dual CER/TAMAR',v:D(2028,6,30),vt0:122.011,g:.02083,p:105.35},
+ {t:'TXMD8',tipo:'Dual CER/TAMAR',v:D(2028,12,15),vt0:120.533,g:.02111,p:97.6},
+ {t:'TXMJ9',tipo:'Dual CER/TAMAR',v:D(2029,6,29),vt0:123.478,g:.01864,p:96.72},
+ {t:'TXMD9',tipo:'Dual CER/TAMAR',v:D(2029,12,14),vt0:124.081,g:.02099,p:91.69},
+ {t:'TXMJ0',tipo:'Dual CER/TAMAR',v:D(2030,6,28),vt0:126.294,g:.02095,p:88.45}];
+const TAM_REF=D(2026,12,21);
+function tamCalc(q,s){const P=pp[q.t]??q.p,d=Math.round((q.v-s)/864e5);if(!(P>0&&d>0))return null;
+ const m0=(s-TAM_REF)/864e5/30.4167,vt=q.vt0*Math.pow(1+q.g,m0),F=q.vt0*Math.pow(1+q.g,(q.v-TAM_REF)/864e5/30.4167),r=Math.pow(F/P,365/d)-1;
+ return{P,d,vt,F,r,tem:Math.pow(1+r,30/365)-1,par:P/vt}}
+function renderTamar(){const s=liq();$('#tamar tbody').innerHTML=TAMARS.map(q=>{const a=tamCalc(q,s);const fd=q.v.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+ return `<tr><td class="tk">${q.t}</td><td>${q.tipo}</td><td>${fd}</td><td>${a?n2(a.P,2):'–'}</td><td>${a?n2(a.vt,2):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td><b>${a?pct(a.r):'–'}</b></td><td>${a?pct(a.tem):'–'}</td><td>${a?a.d:'–'}</td></tr>`}).join('')}
+function all(){renderTable();drawCurve();renderFicha();renderPesos();renderCER();renderTamar();renderONs();if(typeof renderPro==='function')renderPro()}
 
 /* ---- eventos ---- */
 $('#tbl').addEventListener('click',e=>{if(e.target.tagName==='INPUT')return;const tr=e.target.closest('tr[data-t]');if(tr){sel=tr.dataset.t;all()}});
@@ -800,7 +823,7 @@ all();
 fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
  if(!j)return;
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
- if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v}
+ if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v;const tq=TAMARS.find(x=>x.t===t);if(tq&&v>0)tq.p=+v}
  if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
  if(j.sobars)for(const [t,v] of Object.entries(j.sobars))if(v>0)SOBARS[t]=+v;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
