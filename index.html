@@ -137,6 +137,19 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     <div id="empBox"></div>
    </div>
    <div class="pro" style="margin-top:20px">
+    <h3>Calendario de cobros: ¿cuánto cobro por mes?</h3>
+    <p class="small mute">Cargá los bonos, ONs y letras que tenés (o que pensás comprar) con sus nominales, y mirá cuánta plata te entra cada mes y de qué papel viene. Se guarda en este navegador.</p>
+    <div class="row2">
+     <label>Papel<select id="calT"></select></label>
+     <label>Nominales<input type="number" id="calN" value="1000" step="100" min="1"></label>
+     <button type="button" id="calAdd">Agregar</button>
+    </div>
+    <div class="scroll"><table id="calList"><thead><tr><th>Papel</th><th>Nominales</th><th>Valor hoy (aprox.)</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="calKpi" class="row2" style="margin:12px 0"></div>
+    <div class="scroll"><table id="calMes"><thead><tr><th>Mes</th><th>En dólares</th><th>En pesos</th><th>De dónde viene</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">Dólares: renta y amortización de bonos y ONs. Pesos: pago final de Lecaps y Boncaps, y de bonos CER estimado con la inflación mensual que pongas en "¿Tasa fija, CER o dólar?". Todavía no incluye TX28, TAMAR ni dólar linked.</p>
+   </div>
+   <div class="pro" style="margin-top:20px">
     <h3>¿Tasa fija, CER o dólar? Lo que espera el mercado</h3>
     <p class="small mute">Si comparás una letra a tasa fija con un bono CER del mismo plazo, la diferencia de tasas te dice qué inflación ya está "en el precio". Lo mismo con el dólar linked y el dólar oficial. Si creés que la inflación (o el dólar) va a subir más que eso, conviene cubrirse; si va a subir menos, conviene la tasa fija.</p>
     <div class="row2">
@@ -731,7 +744,31 @@ function renderExpect(){const s=liq(),M=Math.max(0,+$('#exMonto').value||0),im=(
   const vf=M*Math.pow(1+f.i.r,t),vd=M*Math.pow(1+rd,t)*Math.pow(1+dm,mo);
   dl.push(`<tr><td>${fd(v)}</td><td><span class="tk">${f.t}</span> ${pct(f.i.r)}</td><td><span class="tk">D31M7</span> dólar ${rd>=0?'+':'−'} ${pct(Math.abs(rd))}</td><td><b>$ ${n2(dol,0)}</b> <span class="small mute">(hoy $ ${n2(A3500,0)}; ${pct(dme)} mensual)</span></td><td>${fmt$(vf)}</td><td>${fmt$(vd)}</td><td>${win(vf,vd,'Tasa fija','Dólar linked')}<div class="small mute">el dólar linked gana si el dólar sube más de ${pct(dme)} mensual</div></td></tr>`)}}
  $('#exDl tbody').innerHTML=dl.join('')||'<tr><td colspan="7">Se calcula cuando se carguen el precio del D31M7 y el dólar oficial A3500 (próxima actualización automática).</td></tr>';}
-function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderExpect();renderArb();renderRP();renderLiquidez()}
+
+let CAL=[];try{CAL=JSON.parse(localStorage.getItem('rf_cal')||'[]')}catch(e){CAL=[]}
+const calSave=()=>{try{localStorage.setItem('rf_cal',JSON.stringify(CAL))}catch(e){}};
+function calFlujos(t,N,s){const out=[];const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
+ if(b){for(const f of b.fl)if(f.d>s&&f.tot>0)out.push({d:f.d,usd:f.tot*N/100,ars:0});return{out,val:N/100*priceOf(t),mon:'USD'}}
+ const q=PESOS.find(x=>x.t===t&&x.tipo!=='TAMAR');if(q){const F=vf[t]??q.f,P=pp[t]??q.p;if(q.v>s&&F>0)out.push({d:q.v,usd:0,ars:F*N/100});return{out,val:P?N/100*P:null,mon:'ARS'}}
+ const c=CER.find(x=>x.t===t&&!x.pagos);if(c){const P=pp[t]??c.p,im=(+$('#exInf').value||0)/100,cr=cerRef(s).v,mo=Math.max(0,(c.v-s)/864e5/30.4167);
+  if(c.v>s)out.push({d:c.v,usd:0,ars:N*cr/c.b*Math.pow(1+im,mo)});return{out,val:P?N/100*P:null,mon:'ARS'}}
+ return{out,val:null,mon:'–'}}
+function renderCal(){const s=liq(),sel=$('#calT');
+ if(!sel.options.length){const og=(l,arr)=>`<optgroup label="${l}">${arr.map(t=>`<option>${t}</option>`).join('')}</optgroup>`;
+  sel.innerHTML=og('Bonos soberanos (USD)',BONDS.map(b=>b.t))+og('ONs (USD)',ONS.map(b=>b.t))+og('Lecaps y Boncaps ($)',PESOS.filter(q=>q.tipo!=='TAMAR').map(q=>q.t))+og('Bonos CER ($)',CER.filter(c=>!c.pagos).map(c=>c.t));}
+ const meses={};let vu=0,va=0;
+ $('#calList tbody').innerHTML=CAL.map((r,i)=>{const f=calFlujos(r.t,r.n,s);if(f.mon==='USD')vu+=f.val||0;else va+=f.val||0;
+  for(const x of f.out){const k=x.d.toISOString().slice(0,7);const m=meses[k]||(meses[k]={usd:0,ars:0,de:{}});m.usd+=x.usd;m.ars+=x.ars;m.de[r.t]=1}
+  return `<tr><td class="tk">${esc(r.t)}</td><td>${n2(r.n,0)}</td><td>${f.val==null?'–':(f.mon==='USD'?'US$ ':'$ ')+n2(f.val,0)}</td><td><button type="button" class="ghost" data-cal="${i}">Quitar</button></td></tr>`}).join('')||'<tr><td colspan="4">Todavía no cargaste ningún papel.</td></tr>';
+ const ks=Object.keys(meses).sort(),hoy=s.toISOString().slice(0,7),lim=new Date(Date.UTC(s.getUTCFullYear()+1,s.getUTCMonth(),1)).toISOString().slice(0,7);
+ let u12=0;for(const k of ks)if(k<lim)u12+=meses[k].usd;
+ $('#calKpi').innerHTML=CAL.length?`<div class="card"><div class="small mute">Valor de tu cartera hoy</div><b>US$ ${n2(vu,0)}</b>${va?` + <b>$ ${n2(va,0)}</b>`:''}</div><div class="card"><div class="small mute">Cobros en dólares, próximos 12 meses</div><b>US$ ${n2(u12,0)}</b></div><div class="card"><div class="small mute">Promedio por mes</div><b>US$ ${n2(u12/12,0)}</b></div>`:'';
+ const mx=Math.max(1,...ks.map(k=>meses[k].usd)),nm=k=>{const [y,m]=k.split('-');return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]+'-'+y.slice(2)};
+ const lista=[];if(CAL.length){for(let i=0;i<24;i++){const k=new Date(Date.UTC(s.getUTCFullYear(),s.getUTCMonth()+i,1)).toISOString().slice(0,7);lista.push(k)}for(const k of ks)if(!lista.includes(k)&&k>=hoy)lista.push(k)}
+ $('#calMes tbody').innerHTML=lista.sort().slice(0,48).map(k=>{const m=meses[k]||{usd:0,ars:0,de:{}};if(!m.usd&&!m.ars)return `<tr><td>${nm(k)}</td><td class="mute">sin cobros</td><td>–</td><td></td></tr>`;return `<tr><td>${nm(k)}</td><td>${m.usd?`<span style="display:inline-block;height:10px;border-radius:3px;background:#7be0a8;width:${Math.round(m.usd/mx*120)}px;margin-right:6px"></span>US$ ${n2(m.usd,0)}`:'–'}</td><td>${m.ars?'$ '+n2(m.ars,0):'–'}</td><td class="small">${Object.keys(m.de).join(' · ')}</td></tr>`}).join('')||'';}
+$('#calAdd').addEventListener('click',()=>{const t=$('#calT').value,n=+$('#calN').value;if(!t||!(n>0))return;const r=CAL.find(x=>x.t===t);if(r)r.n+=n;else CAL.push({t,n});calSave();renderCal()});
+$('#calList').addEventListener('click',e=>{const i=e.target.dataset.cal;if(i==null)return;CAL.splice(+i,1);calSave();renderCal()});
+function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
