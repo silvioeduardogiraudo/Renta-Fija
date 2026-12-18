@@ -65,6 +65,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
 .comp span{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#0a2540;white-space:nowrap;overflow:hidden}
 .lock li{margin:4px 0}
 [hidden]{display:none!important}
+.calif{font-weight:600;white-space:nowrap}.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}.pill.g{background:#d7f3e4;color:#16774a}.pill.a{background:#fbecd2;color:#9a5d00}.pill.r{background:#ffe0e8;color:#b3204d}
 </style>
 </head>
 <body>
@@ -129,6 +130,12 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
     <p class="small mute">Rendimientos en su propia unidad: TIR en dólares para bonos y ONs, TIREA en pesos para tasa fija y TIR real (por encima de la inflación) para CER.</p>
    </div>
    <div class="pro" style="margin-top:20px">
+    <h3>Ficha de cada empresa: ¿va a poder pagar?</h3>
+    <p class="small mute" id="empAct"></p>
+    <div class="row2"><label>Empresa<select id="empSel"></select></label></div>
+    <div id="empBox"></div>
+   </div>
+   <div class="pro" style="margin-top:20px">
     <h3>Liquidez por plazo</h3>
     <p class="small mute">Contanos cuánta plata tenés y cuándo la necesitás: te mostramos dónde ponerla para que esté disponible a tiempo.</p>
     <div class="row2">
@@ -163,10 +170,11 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--sky);min-height:44px;
   <p class="small mute">Precio por cada 100 VN en dólar MEP (versión D). Hacé clic en una ON para ver su flujo de fondos. <label style="display:inline-flex;flex-direction:row;align-items:center;gap:8px;margin-left:8px">Empresa <select id="onEmp"><option value="">Todas</option></select></label></p>
   <div class="scroll">
    <table id="ons">
-    <thead><tr><th>Ticker</th><th>Empresa</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Cupón</th><th>Lámina mín.</th><th>Ley</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
+    <thead><tr><th>Ticker</th><th>Empresa</th><th>Calificación</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Cupón</th><th>Lámina mín.</th><th>Ley</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
     <tbody></tbody>
    </table>
   </div>
+   <p class="small mute">Calificación del emisor en escala nacional de FIX SCR (afiliada de Fitch). AAA(arg) es la nota más alta del país y compara empresas argentinas entre sí: no significa que no tengan riesgo.</p>
  </div>
 </section>
 
@@ -536,9 +544,10 @@ function renderCER(){const s=liq();let c0=null;
   <td>${a?n2(a.vt,2):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td class="pos">${a?pct(a.r):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?a.d:'–'}</td></tr>`}).join('');
  if(c0)$('#cerNote').textContent=c0.ok?`CER usado: ${n2(c0.v,4)} (${c0.f}, BCRA).`:`CER usado: ${n2(c0.v,1)} aprox. del ${c0.f}; se actualiza solo cuando llegue el dato del BCRA.`;
 }
+const CALIF={'YPF':'AAA(arg)','Vista':'AAA(arg)','Pampa':'AAA(arg)','IRSA':'AAA(arg)','Pluspetrol':'AAA(arg)','Tecpetrol':'AAA(arg)','Pan American':'AAA(arg)','Central Puerto':'AAA(arg)','Telecom':'AAA(arg)','Capex':'AA(arg)','MSU Energy':'AA-(arg)','Edenor':'A+(arg)'};
 function renderONs(){const s=liq(),emp=$('#onEmp').value;
  $('#ons tbody').innerHTML=ONS.filter(b=>!emp||b.on.e===emp).map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);
-  return `<tr data-on="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t}</td><td>${esc(b.on.e)}</td>
+  return `<tr data-on="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t}</td><td>${esc(b.on.e)}</td><td>${CALIF[b.on.e]?`<span class="calif">${CALIF[b.on.e]}</span>`:'<span class="mute">a confirmar</span>'}</td>
   <td><input inputmode="decimal" data-p="${b.t}" value="${n2(P)}" aria-label="Precio ${b.t}"></td>
   <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td>${pct(b.on.r,2)}</td>
   <td>${b.on.lam?n2(b.on.lam,0):'<span class="mute">a confirmar</span>'}</td><td>${b.on.ley}</td><td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.t])}</td></tr>`}).join('');}
@@ -576,7 +585,7 @@ $('#reset').addEventListener('click',()=>{prices={};save();all();$('#pasteMsg').
 /* ===== PLAN PRO (Supabase) ===== */
 const SB_URL='https://naabxiwwbuhoapouhwxf.supabase.co',SB_KEY='sb_publishable_a7jT9o1QDaFPCeae6d_8Ow_KgbNI5l2';
 const SITE='https://silvioeduardogiraudo.github.io/Renta-Fija/';
-let sb=null,CARTERAS=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+let sb=null,CARTERAS=null,EMPRESAS=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 const show=id=>{for(const k of ['proLogin','proPend','proOk','proNewPass'])$('#'+k).hidden=k!==id};
 const tradu=m=>/Invalid login/i.test(m)?'Mail o contraseña incorrectos.':/already registered/i.test(m)?'Ese mail ya tiene cuenta: tocá Entrar.':/at least 6/i.test(m)?'La contraseña tiene que tener al menos 6 caracteres.':/valid email|invalid format/i.test(m)?'Revisá el mail.':/rate limit/i.test(m)?'Demasiados intentos: probá en unos minutos.':m;
 async function proRefresh(){
@@ -588,7 +597,7 @@ async function proRefresh(){
  const hoy=new Date().toISOString().slice(0,10);
  if(su&&su.activo&&(!su.vence||su.vence>=hoy)){
   const {data:rows}=await sb.from('contenido_pro').select('id,datos');
-  CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;
+  CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;EMPRESAS=(rows||[]).find(r=>r.id==='empresas')?.datos||null;
   $('#proWho').textContent=(su.plan==='prueba'?'Prueba gratis del plan Pro':'Plan Pro activo')+` · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
   show('proOk');initCarteras();renderPro();renderAdmin();
  }else{
@@ -636,7 +645,18 @@ function renderLiquidez(){const s=liq(),mon=$('#lqMon').value,M=Math.max(0,+$('#
   out.push({t,tipo,v:i.v,d,rA,cobro,libre:Math.round((lim-i.v)/864e5)})}
  out.sort((a,b)=>b.cobro-a.cobro);
  $('#lqTbl tbody').innerHTML=out.length?out.slice(0,12).map(o=>`<tr><td class="tk">${esc(o.t)}</td><td>${esc(o.tipo)}</td><td>${fmtD(o.v)}</td><td>${o.d}</td><td class="pos">${pct(o.rA)}${o.tipo==='CER'?' (est.)':''}</td><td>${mon==='USD'?'USD ':'$ '}${n2(o.cobro,0)}</td><td>${o.libre} días</td></tr>`).join(''):'<tr><td colspan="7">No hay instrumentos que venzan antes de esa fecha. Probá con una fecha más lejana.</td></tr>';}
-function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderLiquidez()}
+const SEM={verde:['g','Verde · puede pagar con holgura'],amarillo:['a','Amarillo · seguirla de cerca'],rojo:['r','Rojo · riesgo de no pago']};
+function renderEmpresas(){const box=$('#empBox');if(!EMPRESAS||!EMPRESAS.empresas||!EMPRESAS.empresas.length){box.innerHTML='<p class="small mute">Todavía no hay fichas cargadas.</p>';return}
+ const sel=$('#empSel');if(!sel.options.length)sel.innerHTML=EMPRESAS.empresas.map((e,i)=>`<option value="${i}">${esc(e.nombre)}</option>`).join('');
+ $('#empAct').textContent=EMPRESAS.actualizado?`Actualizado el ${String(EMPRESAS.actualizado).split('-').reverse().join('/')}`:'';
+ const e=EMPRESAS.empresas[+sel.value||0],sm=SEM[e.semaforo]||['a','Sin semáforo'];
+ const ons=ONS.filter(b=>b.on.e===e.clave).map(b=>`<span class="tk">${esc(b.t)}</span>`).join(' · ');
+ box.innerHTML=`<div class="empHead"><span class="pill ${sm[0]}">${sm[1]}</span> <span class="small">Calificación: <b>${esc(e.calif||'–')}</b>${e.calif_int?` · internacional ${esc(e.calif_int)}`:''}</span></div>
+ <p style="margin:10px 0">${esc(e.resumen||'')}</p>
+ <div class="scroll"><table><thead><tr><th colspan="2">Último balance: ${esc(e.periodo||'–')}</th></tr></thead><tbody>${(e.metricas||[]).map(m=>`<tr><td>${esc(m[0])}</td><td><b>${esc(m[1])}</b></td></tr>`).join('')}</tbody></table></div>
+ ${e.vigilar?`<p class="small" style="margin-top:8px"><b>A mirar:</b> ${esc(e.vigilar)}</p>`:''}
+ <p class="small mute" style="margin-top:6px">Próximo balance: ${esc(e.proximo||'–')}${ons?` · Sus ONs en la plataforma: ${ons}`:''}${e.fuente?` · Fuente: ${esc(e.fuente)}`:''}</p>`;}
+function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderLiquidez()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
@@ -660,7 +680,7 @@ $('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button
  $('#admMsg').textContent='Guardando…';const {error}=await sb.from('suscriptores').update(upd).eq('user_id',r.user_id);
  $('#admMsg').textContent=error?'Error: '+error.message:`Listo: ${r.email} actualizado.`;renderAdmin()});
 {const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
-for(const id of ['#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
+for(const id of ['#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
 proRefresh();
 
