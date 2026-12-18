@@ -91,6 +91,25 @@ def main():
             dol = None
     with open("prices.json", "w") as f:
         json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars}, f, indent=1)
+    guardar_historial(ahora, usd, ars, ons, sobars, dol)
+
+def guardar_historial(ahora, usd, ars, ons, sobars, dol):
+    """Guarda un cierre por día en historial.json: cada corrida pisa el dato del día,
+    así queda el último precio de la rueda. Si un precio falta en esta corrida, se conserva el anterior del mismo día."""
+    try:
+        hist = json.load(open("historial.json"))
+    except Exception:
+        hist = {}
+    dia = ahora.strftime("%Y-%m-%d")
+    previo = hist.get(dia, {})
+    nuevo = {}
+    for clave, datos in (("usd", usd), ("ars", ars), ("ons", ons), ("sobars", sobars)):
+        nuevo[clave] = {**previo.get(clave, {}), **datos}
+    nuevo["a3500"] = (dol or {}).get("valor", previo.get("a3500"))
+    hist[dia] = nuevo
+    with open("historial.json", "w") as f:
+        json.dump(dict(sorted(hist.items())), f, separators=(",", ":"))
+    print("Historial:", len(hist), "días guardados")
 
 if __name__ == "__main__":
     main()
