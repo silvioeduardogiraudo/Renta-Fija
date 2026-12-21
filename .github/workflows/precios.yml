@@ -18,6 +18,13 @@ jobs:
         env:
           IOL_USER: ${{ secrets.IOL_USER }}
           IOL_PASS: ${{ secrets.IOL_PASS }}
+      - name: Revisar alertas
+        run: python alertas.py
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ALERT_MAIL: ${{ secrets.ALERT_MAIL }}
+          ALERT_PASS: ${{ secrets.ALERT_PASS }}
       - name: Guardar precios
         run: |
           git config user.name "precios-bot"
