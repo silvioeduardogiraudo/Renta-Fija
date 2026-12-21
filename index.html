@@ -151,6 +151,19 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     <p class="small mute">Dólares: renta y amortización de bonos y ONs. Pesos: pago final de Lecaps y Boncaps, y de bonos CER estimado con la inflación mensual que pongas en "¿Tasa fija, CER o dólar?". Todavía no incluye TX28, TAMAR ni dólar linked.</p>
    </div>
    <div class="pro" style="margin-top:20px">
+    <h3>Mis alertas</h3>
+    <p class="small mute">Elegí un papel y una condición: cuando se cumpla, te llega un mail a la dirección de tu cuenta. Se revisa con cada actualización de precios (cada 15 minutos, de 11 a 18, días hábiles). Cada alerta avisa una vez; después la podés reactivar.</p>
+    <div class="row2">
+     <label>Papel<select id="alT"></select></label>
+     <label>Avisame cuando<select id="alTipo"><option value="tir_mayor">la TIR sube por encima de (%)</option><option value="tir_menor">la TIR baja por debajo de (%)</option><option value="precio_menor">el precio baja de</option><option value="precio_mayor">el precio sube de</option></select></label>
+     <label>Valor<input type="number" id="alVal" step="0.01"></label>
+     <button type="button" id="alAdd">Crear alerta</button>
+    </div>
+    <p class="small" id="alHint"></p>
+    <div class="scroll"><table id="alTbl"><thead><tr><th>Alerta</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute">Las alertas por TIR se convierten en el precio equivalente al momento de crearlas. Con el paso del tiempo esa equivalencia se corre un poco: si querés precisión, recreala cada tanto.</p>
+   </div>
+   <div class="pro" style="margin-top:20px">
     <h3>¿Tasa fija, CER o dólar? Lo que espera el mercado</h3>
     <p class="small mute">Si comparás una letra a tasa fija con un bono CER del mismo plazo, la diferencia de tasas te dice qué inflación ya está "en el precio". Lo mismo con el dólar linked y el dólar oficial. Si creés que la inflación (o el dólar) va a subir más que eso, conviene cubrirse; si va a subir menos, conviene la tasa fija.</p>
     <div class="row2">
@@ -678,7 +691,7 @@ async function proRefresh(){
   const {data:rows}=await sb.from('contenido_pro').select('id,datos');
   CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;EMPRESAS=(rows||[]).find(r=>r.id==='empresas')?.datos||null;
   $('#proWho').textContent=(su.plan==='prueba'?'Prueba gratis del plan Pro':'Plan Pro activo')+` · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
-  await calLoad(session.user.id);
+  await calLoad(session.user.id);alLoad();
   show('proOk');initCarteras();renderPro();renderAdmin();
  }else{
   $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Escribile a Silvio para renovarla.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro.`;
@@ -808,7 +821,39 @@ function renderCal(){const s=liq(),sel=$('#calT');
 $('#calAdd').addEventListener('click',()=>{const t=$('#calT').value,n=+$('#calN').value,pc=+String($('#calPC').value).replace(',','.')||0;if(!t||!(n>0))return;const r=CAL.find(x=>x.t===t);
  if(r){if(pc>0||r.pc>0){const a=r.pc>0?r.pc:pc,b=pc>0?pc:r.pc;r.pc=(r.n*a+n*b)/(r.n+n)}r.n+=n}else CAL.push(pc>0?{t,n,pc}:{t,n});$('#calPC').value='';calSave();renderCal()});
 $('#calList').addEventListener('click',e=>{const i=e.target.dataset.cal;if(i==null)return;CAL.splice(+i,1);calSave();renderCal()});
-function renderPro(){if($('#proOk').hidden)return;renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
+
+let ALERTAS=[];
+function alInfo(t){const s=liq();
+ const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
+ if(b){const P=priceOf(t),a=analyze(b,P,s);return{grupo:b.on?'ons':'usd',P,r:a?a.y:null,pTir:y=>a?pvAt(a,y,s):null,mon:'US$ '}}
+ const tq=TAMARS.find(x=>x.t===t);if(tq){const a=tamCalc(tq,s);return{grupo:'ars',P:a?a.P:null,r:a?a.r:null,pTir:y=>a?a.P*Math.pow((1+a.r)/(1+y),a.d/365):null,mon:'$ '}}
+ const i=infoActivo(t);const c=CER.find(x=>x.t===t);const zero=!(c&&c.pagos)&&i.r!=null&&i.P&&i.v;
+ const d=i.v?Math.round((i.v-s)/864e5):0;
+ return{grupo:'ars',P:i.P,r:zero?i.r:null,pTir:y=>zero&&d>0?i.P*Math.pow((1+i.r)/(1+y),d/365):null,mon:'$ '}}
+function alHint(){const t=$('#alT').value;if(!t)return;const a=alInfo(t),tir=$('#alTipo').value.startsWith('tir');
+ $('#alHint').textContent=a.P?`${t} hoy: precio ${a.mon}${n2(a.P,2)}`+(a.r!=null?` · TIR ${pct(a.r)}`:'')+(tir&&a.r==null?' · para este papel solo se pueden crear alertas por precio':''):'Sin precio para este papel todavía.';}
+async function alLoad(){if(!sb||!CAL_UID)return;const {data,error}=await sb.from('alertas').select('*').order('creada',{ascending:false});if(!error)ALERTAS=data||[];renderAlertas()}
+function renderAlertas(){const sel=$('#alT');
+ if(!sel.options.length){const og=(l,arr)=>`<optgroup label="${l}">${arr.map(t=>`<option>${t}</option>`).join('')}</optgroup>`;
+  sel.innerHTML=og('Bonos soberanos (USD)',BONDS.map(b=>b.t))+og('ONs (USD)',ONS.map(b=>b.t))+og('Letras y bonos en pesos',[...PESOS.map(q=>q.t),...CER.map(c=>c.t),...TAMARS.map(q=>q.t),...Object.keys(EXTRA)]);alHint()}
+ const fd=x=>new Date(x).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'});
+ $('#alTbl tbody').innerHTML=ALERTAS.map(a=>`<tr><td>${esc(a.descripcion)}</td><td class="${a.activa?'pos':'mute'}">${a.activa?'Activa':'Cumplida'+(a.cumplida_en?' el '+fd(a.cumplida_en):'')+(a.precio_cumplida?` (precio ${n2(+a.precio_cumplida,2)})`:'')}</td><td>${a.activa?'':`<button type="button" class="ghost" data-alon="${a.id}">Reactivar</button> `}<button type="button" class="ghost" data-aldel="${a.id}">Borrar</button></td></tr>`).join('')||'<tr><td colspan="3">Todavía no creaste alertas.</td></tr>';}
+$('#alT').addEventListener('input',alHint);$('#alTipo').addEventListener('input',alHint);
+$('#alAdd').addEventListener('click',async()=>{const t=$('#alT').value,tipo=$('#alTipo').value,v=+String($('#alVal').value).replace(',','.');
+ if(!sb||!CAL_UID){$('#alHint').textContent='Entrá con tu cuenta para crear alertas.';return}
+ if(!(v>0)){$('#alHint').textContent='Poné un valor.';return}
+ if(ALERTAS.filter(a=>a.activa).length>=20){$('#alHint').textContent='Podés tener hasta 20 alertas activas.';return}
+ const a=alInfo(t);let umbral,dir,desc;
+ if(tipo.startsWith('tir')){if(a.r==null){$('#alHint').textContent='Para este papel solo se pueden crear alertas por precio.';return}
+  umbral=a.pTir(v/100);dir=tipo==='tir_mayor'?'menor':'mayor';desc=`TIR de ${t} ${tipo==='tir_mayor'?'por encima de':'por debajo de'} ${pct(v/100)}`}
+ else{umbral=v;dir=tipo==='precio_menor'?'menor':'mayor';desc=`Precio de ${t} ${dir==='menor'?'por debajo de':'por encima de'} ${a.mon}${n2(v,2)}`}
+ if(!(umbral>0)){$('#alHint').textContent='No se pudo calcular el precio equivalente.';return}
+ const {error}=await sb.from('alertas').insert({ticker:t,grupo:a.grupo,direccion:dir,precio_umbral:+umbral.toFixed(4),descripcion:desc});
+ const ya=a.P&&((dir==='menor'&&a.P<=umbral)||(dir==='mayor'&&a.P>=umbral));$('#alHint').textContent=error?'No se pudo crear la alerta: '+error.message:`Alerta creada: ${desc}.`+(ya?' Ojo: con el precio de hoy ya se cumple, así que te va a llegar el mail en la próxima actualización.':'');$('#alVal').value='';alLoad()});
+$('#alTbl').addEventListener('click',async e=>{const on=e.target.dataset.alon,del=e.target.dataset.aldel;if(!sb)return;
+ if(on)await sb.from('alertas').update({activa:true,cumplida_en:null,precio_cumplida:null}).eq('id',on);
+ if(del)await sb.from('alertas').delete().eq('id',del);if(on||del)alLoad()});
+function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
