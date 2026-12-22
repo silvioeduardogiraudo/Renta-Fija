@@ -7,7 +7,10 @@ import requests
 
 SUPABASE_URL = "https://naabxiwwbuhoapouhwxf.supabase.co"
 SITIO = "https://silvioeduardogiraudo.github.io/Renta-Fija/#plan-pro"
-KEY, MAIL, PASS = os.environ.get("SUPABASE_SERVICE_KEY"), os.environ.get("ALERT_MAIL"), os.environ.get("ALERT_PASS")
+def _limpio(nombre):
+    # quita espacios y saltos de línea que se cuelan al pegar los secretos
+    return "".join((os.environ.get(nombre) or "").split()) or None
+KEY, MAIL, PASS = _limpio("SUPABASE_SERVICE_KEY"), _limpio("ALERT_MAIL"), _limpio("ALERT_PASS")
 
 def main():
     if not (KEY and MAIL and PASS):
