@@ -279,7 +279,7 @@ h4.sub{margin:18px 0 4px;font-size:15px}
  </div>
 </section>
 
-<section class="band strip2">
+<section class="band strip2" id="pasteBox" hidden>
  <div class="wrap">
   <h2>Pegar precios</h2>
   <p class="small mute">Un papel por línea: ticker y precio, separados por espacio, tab o punto y coma. Ejemplo: <code>GD30 61,20</code>. Sirve copiar desde una planilla.</p>
@@ -855,7 +855,7 @@ $('#alTbl').addEventListener('click',async e=>{const on=e.target.dataset.alon,de
  if(on)await sb.from('alertas').update({activa:true,cumplida_en:null,precio_cumplida:null}).eq('id',on);
  if(del)await sb.from('alertas').delete().eq('id',del);if(on||del)alLoad()});
 function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
-async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;if(!adm)return;
+async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;$('#pasteBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
  window._admRows=rows||[];drawAdmin();}
