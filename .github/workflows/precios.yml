@@ -1,33 +1,60 @@
 name: Actualizar precios
+# GitHub larga las tareas programadas con mucho atraso (hasta una hora). Por eso cada corrida no hace una sola
+# actualización: se queda prendida y repite cada 15 minutos hasta las 18:10 de Argentina.
 on:
-  schedule:
-    - cron: "*/15 14-20 * * 1-5"   # cada 15 min, lunes a viernes, 11:00 a 17:45 hora argentina
+  schedule:                        # lunes a viernes. Varias largadas por si alguna se atrasa: solo trabaja una a la vez
+    - cron: "50 13 * * 1-5"        # 10:50 de Argentina
+    - cron: "25 14 * * 1-5"        # 11:25
+    - cron: "10 16 * * 1-5"        # 13:10
+    - cron: "10 18 * * 1-5"        # 15:10
   workflow_dispatch:               # botón para correrlo a mano
 permissions:
   contents: write
+concurrency:
+  group: precios
+  cancel-in-progress: false
 jobs:
   precios:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install requests
-      - run: python fetch_prices.py
+      - name: Precios y alertas cada 15 minutos
         env:
           IOL_USER: ${{ secrets.IOL_USER }}
           IOL_PASS: ${{ secrets.IOL_PASS }}
-      - name: Revisar alertas
-        run: python alertas.py
-        continue-on-error: true
-        env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           ALERT_MAIL: ${{ secrets.ALERT_MAIL }}
           ALERT_PASS: ${{ secrets.ALERT_PASS }}
-      - name: Guardar precios
         run: |
+          set +e
           git config user.name "precios-bot"
           git config user.email "precios-bot@users.noreply.github.com"
-          git add prices.json historial.json
-          git diff --cached --quiet || (git commit -m "Precios $(date -u +%H:%M)" && git push)
+          INICIO=$(date +%s); FALLAS=0
+          while true; do
+            echo "== Vuelta de las $(date -u +%H:%M) UTC"
+            git pull -q --rebase
+            if python fetch_prices.py; then
+              FALLAS=0
+              python alertas.py || echo "Las alertas fallaron en esta vuelta"
+              git add prices.json historial.json
+              if ! git diff --cached --quiet; then
+                git commit -qm "Precios $(date -u +%H:%M)"
+                for i in 1 2 3; do git push -q && break; sleep 5; git pull -q --rebase; done
+              fi
+            else
+              FALLAS=$((FALLAS+1)); echo "No se pudieron bajar los precios ($FALLAS seguidas)"
+              git checkout -q -- prices.json historial.json
+              if [ "$FALLAS" -ge 3 ]; then exit 1; fi
+            fi
+            AHORA=$(date +%s); HORA=$((10#$(date -u +%H%M))); DIA=$(date -u +%u)
+            ESPERA=$((900 - AHORA % 900))
+            # termina fuera del horario de la rueda, o antes de las 6 horas que permite GitHub (sigue la próxima largada)
+            if [ "$DIA" -gt 5 ] || [ "$HORA" -lt 1345 ] || [ "$HORA" -ge 2110 ]; then echo "Fuera de horario: listo"; break; fi
+            if [ $((AHORA - INICIO + ESPERA)) -gt 20000 ]; then echo "Sigue la próxima corrida"; break; fi
+            sleep "$ESPERA"
+          done
