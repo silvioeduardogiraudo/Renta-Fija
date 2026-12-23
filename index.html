@@ -883,7 +883,7 @@ $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListene
 proRefresh();
 
 all();
-fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+fetch('https://silvioeduardogiraudo.github.io/Renta-Fija/prices.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>fetch('prices.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)).then(j=>{
  if(!j)return;
  for(const [t,v] of Object.entries(j.usd||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v;const tq=TAMARS.find(x=>x.t===t);if(tq&&v>0)tq.p=+v}
