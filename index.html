@@ -93,6 +93,7 @@ h4.sub{margin:18px 0 4px;font-size:15px}
   <h2>Plan Pro</h2>
   <div id="proLogin" class="pro">
    <p>Carteras recomendadas por perfil, liquidez por plazo, arbitrajes y análisis de cada empresa, armados por un asesor matriculado en CNV.</p>
+   <p style="background:rgba(143,211,255,.10);border-left:3px solid var(--sky);padding:8px 12px;border-radius:6px">🎁 <b>7 días gratis</b> al crear tu cuenta, sin tarjeta. Después: <b>$10.000 por mes</b> o <b>$100.000 por año</b> (2 meses de regalo).</p>
    <div class="row2">
     <label>Mail<input type="email" id="proMail" autocomplete="email"></label>
     <label>Contraseña<input type="password" id="proPass" autocomplete="current-password"></label>
@@ -114,6 +115,7 @@ h4.sub{margin:18px 0 4px;font-size:15px}
   </div>
   <div id="proOk" hidden>
    <p class="small mute"><span id="proWho"></span> · <a href="#plan-pro" id="proOut2" style="color:var(--sky)">Salir</a></p>
+   <p id="proPrecio" class="small" style="background:rgba(143,211,255,.10);border-left:3px solid var(--sky);padding:8px 12px;border-radius:6px" hidden>Para seguir con el Pro cuando termine la prueba: <b>$10.000 por mes</b> o <b>$100.000 por año</b> (2 meses de regalo), por transferencia. Escribile a Silvio y te lo activa en el día.</p>
    <div class="pro" id="adminBox" style="margin:0 0 20px" hidden>
     <h3>Administrar suscriptores</h3>
     <p class="small mute">Solo lo ves vos. Cada persona que se registra entra con 7 días de prueba gratis.</p>
@@ -693,9 +695,9 @@ async function proRefresh(){
   CARTERAS=(rows||[]).find(r=>r.id==='carteras')?.datos||null;EMPRESAS=(rows||[]).find(r=>r.id==='empresas')?.datos||null;
   $('#proWho').textContent=(su.plan==='prueba'?'Prueba gratis del plan Pro':'Plan Pro activo')+` · ${mail}`+(su.vence?` · vence ${su.vence.split('-').reverse().join('/')}`:'');
   await calLoad(session.user.id);alLoad();
-  show('proOk');initCarteras();renderPro();renderAdmin();
+  $('#proPrecio').hidden=su.plan!=='prueba';show('proOk');initCarteras();renderPro();renderAdmin();
  }else{
-  $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Escribile a Silvio para renovarla.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro.`;
+  $('#proPendTxt').textContent=su&&su.vence&&su.vence<hoy?`Tu suscripción (${mail}) venció el ${su.vence.split('-').reverse().join('/')}. Para seguir con el Pro: $10.000 por mes o $100.000 por año, por transferencia. Escribile a Silvio y te lo activa.`:`Registramos tu cuenta (${mail}). Cuando se acredite el pago de la suscripción, Silvio la activa y vas a ver acá todo el contenido Pro ($10.000 por mes o $100.000 por año).`;
   show('proPend');
  }
 }
