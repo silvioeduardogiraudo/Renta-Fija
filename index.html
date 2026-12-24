@@ -386,6 +386,7 @@ const ONS_DEF=[
  {t:'IRCJD',e:'IRSA',n:'IRSA Clase 18 2027',r:.07,f:6,d1:'2027-03-01',mat:'2027-03-01',ley:'ARG',lam:1,p:102.2},
  {t:'PLC3D',e:'Pluspetrol',n:'Pluspetrol Clase 3 2028',r:0.0725,f:6,d1:'2027-01-30',mat:'2028-04-30',ley:'ARG',lam:null,p:105.35},
  {t:'PLC7D',e:'Pluspetrol',n:'Pluspetrol 2037',r:0.0755,f:6,d1:'2027-03-30',mat:'2037-09-30',am:{'2035-09-30':33,'2036-09-30':33,'2037-09-30':34},prev:'2026-06-30',ley:'NY',lam:null,p:99.0},
+ {t:'PLC5D',e:'Pluspetrol',n:'Pluspetrol Clase 5 2031',r:0.08125,f:6,d1:'2027-05-18',mat:'2031-05-18',ley:'NY',lam:null,p:104.9},
  {t:'PLC4D',e:'Pluspetrol',n:'Pluspetrol Clase 4 2032',r:0.085,f:6,d1:'2027-05-31',mat:'2032-05-31',ley:'NY',lam:null,p:105.1},
  {t:'TTCAD',e:'Tecpetrol',n:'Tecpetrol 2033',r:0.07625,f:6,d1:'2027-01-22',mat:'2033-01-22',am:{'2031-01-22':33,'2032-01-22':33,'2033-01-22':34},ley:'NY',lam:null,p:102.95},
  {t:'TTCDD',e:'Tecpetrol',n:'Tecpetrol Clase 12 2030',r:0.07625,f:6,d1:'2027-05-03',mat:'2030-11-03',ley:'ARG',lam:null,p:104.0},
@@ -803,12 +804,13 @@ async function calLoad(uid){CAL_UID=uid;if(!sb)return;const {data,error}=await s
 function calFlujos(t,N,s){const out=[];const b=BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);
  if(b){for(const f of b.fl)if(f.d>s&&f.tot>0)out.push({d:f.d,usd:f.tot*N/100,ars:0});const a=analyze(b,priceOf(t),s);return{out,val:N/100*priceOf(t),ph:priceOf(t),mon:'USD',r:a?a.y:null,md:a?a.md:null,rt:'TIR'}}
  const q=PESOS.find(x=>x.t===t&&x.tipo!=='TAMAR');if(q){const F=vf[t]??q.f,P=pp[t]??q.p;if(q.v>s&&F>0)out.push({d:q.v,usd:0,ars:F*N/100});const ia=infoActivo(t);return{out,val:P?N/100*P:null,ph:P,mon:'ARS',r:ia.r,rt:'TIREA'}}
+ const tq=TAMARS.find(x=>x.t===t);if(tq){const a=tamCalc(tq,s),P=pp[t]??tq.p;if(a&&tq.v>s)out.push({d:tq.v,usd:0,ars:a.F*N/100});return{out,val:P?N/100*P:null,ph:P,mon:'ARS',r:a?a.r:null,rt:'TIREA (est.)'}}
  const c=CER.find(x=>x.t===t&&!x.pagos);if(c){const P=pp[t]??c.p,im=(+$('#exInf').value||0)/100,cr=cerRef(s).v,mo=Math.max(0,(c.v-s)/864e5/30.4167);
   if(c.v>s)out.push({d:c.v,usd:0,ars:N*cr/c.b*Math.pow(1+im,mo)});const ia=infoActivo(t);return{out,val:P?N/100*P:null,ph:P,mon:'ARS',r:ia.r,rt:'real'}}
  return{out,val:null,mon:'–'}}
 function renderCal(){const s=liq(),sel=$('#calT');
  if(!sel.options.length){const og=(l,arr)=>`<optgroup label="${l}">${arr.map(t=>`<option>${t}</option>`).join('')}</optgroup>`;
-  sel.innerHTML=og('Bonos soberanos (USD)',BONDS.map(b=>b.t))+og('ONs (USD)',ONS.map(b=>b.t))+og('Lecaps y Boncaps ($)',PESOS.filter(q=>q.tipo!=='TAMAR').map(q=>q.t))+og('Bonos CER ($)',CER.filter(c=>!c.pagos).map(c=>c.t));}
+  sel.innerHTML=og('Bonos soberanos (USD)',BONDS.map(b=>b.t))+og('ONs (USD)',ONS.map(b=>b.t))+og('Lecaps y Boncaps ($)',PESOS.filter(q=>q.tipo!=='TAMAR').map(q=>q.t))+og('Bonos CER ($)',CER.filter(c=>!c.pagos).map(c=>c.t))+og('TAMAR y duales ($)',TAMARS.map(q=>q.t));}
  const meses={};let vu=0,va=0,cu=0,ca=0,vuc=0,vac=0,ru=0,du=0,wu=0;
  $('#calList tbody').innerHTML=CAL.map((r,i)=>{const f=calFlujos(r.t,r.n,s),pre=f.mon==='USD'?'US$ ':'$ ',cost=r.pc>0?r.n/100*r.pc:null,res=cost!=null&&f.val!=null?f.val-cost:null;
   if(f.mon==='USD'){vu+=f.val||0;if(cost!=null&&f.val!=null){cu+=cost;vuc+=f.val}if(f.r!=null&&f.val){wu+=f.val;ru+=f.r*f.val;du+=(f.md||0)*f.val}}else{va+=f.val||0;if(cost!=null&&f.val!=null){ca+=cost;vac+=f.val}}
