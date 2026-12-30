@@ -21,6 +21,15 @@ def token():
         sys.exit(f"Error de login en IOL ({r.status_code}): revisá usuario/contraseña o que la API esté habilitada.")
     return r.json()["access_token"]
 
+DET = {}  # detalle por ticker: último, monto operado y puntas (compra/venta)
+
+def _punta(j):
+    p = j.get("puntas")
+    if isinstance(p, list): p = p[0] if p else None
+    if not isinstance(p, dict): return None, None
+    c, v = p.get("precioCompra"), p.get("precioVenta")
+    return (float(c) if c and c > 0 else None), (float(v) if v and v > 0 else None)
+
 def precio(tk, sym):
     h = {"Authorization": f"Bearer {tk}"}
     urls = [f"{BASE}/api/v2/bCBA/Titulos/{sym}/Cotizacion?model.simbolo={sym}&model.mercado=bCBA&model.plazo=t1",
@@ -29,13 +38,27 @@ def precio(tk, sym):
         try:
             r = requests.get(u, headers=h, timeout=30)
             if r.status_code == 200:
-                p = r.json().get("ultimoPrecio")
+                j = r.json()
+                p = j.get("ultimoPrecio")
                 if p and p > 0:
+                    c, v = _punta(j)
+                    DET[sym] = {"p": float(p), "m": float(j.get("montoOperado") or 0), "c": c, "v": v}
                     return float(p)
         except Exception as e:
             print(sym, "error:", e)
     print(sym, "sin precio")
     return None
+
+def canje(tk):
+    """Bonos soberanos en sus tres monedas: pesos, MEP (D) y cable (C)."""
+    out = {}
+    for b in SOB_ARS:
+        precio(tk, b + "C")
+        d, c, a = DET.get(b + "D"), DET.get(b + "C"), DET.get(b)
+        if d and c:
+            out[b] = {"d": d, "c": c, "a": a}
+    print("Canje C/D:", len(out), "bonos")
+    return out
 
 def serie_bcra(var, nombre, atras=40, adelante=40):
     """Serie de una variable del BCRA (30 = CER, 5 = dólar mayorista Com. A 3500)."""
@@ -73,6 +96,8 @@ def main():
     ars = {s: p for s in ARS if (p := precio(tk, s))}
     ons = {s: p for s in ONS if (p := precio(tk, s))}
     sobars = {s: p for s in SOB_ARS if (p := precio(tk, s))}
+    onsars = {s: p for s in ONS if (p := precio(tk, s[:-1] + "O"))}
+    cj = canje(tk)
     print("USD:", usd); print("ARS:", ars)
     if not usd and not ars:
         sys.exit("No se obtuvo ningún precio; no se actualiza el archivo.")
@@ -90,10 +115,10 @@ def main():
         except Exception:
             dol = None
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars}, f, indent=1)
-    guardar_historial(ahora, usd, ars, ons, sobars, dol)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars, "onsars": onsars, "canje": cj}, f, indent=1)
+    guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol)
 
-def guardar_historial(ahora, usd, ars, ons, sobars, dol):
+def guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol):
     """Guarda un cierre por día en historial.json: cada corrida pisa el dato del día,
     así queda el último precio de la rueda. Si un precio falta en esta corrida, se conserva el anterior del mismo día."""
     try:
@@ -103,7 +128,7 @@ def guardar_historial(ahora, usd, ars, ons, sobars, dol):
     dia = ahora.strftime("%Y-%m-%d")
     previo = hist.get(dia, {})
     nuevo = {}
-    for clave, datos in (("usd", usd), ("ars", ars), ("ons", ons), ("sobars", sobars)):
+    for clave, datos in (("usd", usd), ("ars", ars), ("ons", ons), ("sobars", sobars), ("onsars", onsars)):
         nuevo[clave] = {**previo.get(clave, {}), **datos}
     nuevo["a3500"] = (dol or {}).get("valor", previo.get("a3500"))
     hist[dia] = nuevo

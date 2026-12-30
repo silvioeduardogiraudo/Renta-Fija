@@ -192,7 +192,12 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     <h4 class="sub">2. ¿Por qué bono conviene hacer el dólar MEP?</h4>
     <p class="small mute">Comprás el bono en pesos y lo vendés en dólares (o al revés). El dólar que resulta de cada bono es distinto: para comprar dólares conviene el más barato; para venderlos, el más caro.</p>
     <div class="scroll"><table id="arbMep"><thead><tr><th>Bono</th><th>Precio en pesos</th><th>Precio en dólares</th><th>Dólar MEP que resulta</th><th></th></tr></thead><tbody></tbody></table></div>
-    <h4 class="sub">3. ONs de la misma empresa que rinden más por el mismo plazo</h4>
+    <h4 class="sub">3. Canje cable ↔ MEP: ¿con qué bono conviene pasar de dólar C a dólar D?</h4>
+    <p class="small mute">Si cobrás dólares cable y los querés MEP (o al revés), en vez de canjearlos 1 a 1 podés comprar un bono en una moneda y venderlo en la otra. Ordenado de mejor a peor resultado. Mirá también la liquidez: en los bonos que operan poco, el precio puede no estar disponible por el monto que necesitás.</p>
+    <div class="row2" style="margin-bottom:8px"><label>Quiero pasar <select id="cjDir"><option value="cd">de cable (C) a MEP (D)</option><option value="dc">de MEP (D) a cable (C)</option></select></label><label>Monto (US$) <input id="cjMonto" inputmode="decimal" value="10000"></label></div>
+    <div class="scroll"><table id="arbCj"><thead><tr><th>Bono</th><th>Comprás</th><th>Vendés</th><th>Brecha</th><th>Recibís</th><th>Operado hoy (C / D)</th><th>Liquidez</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute" id="cjNota"></p>
+    <h4 class="sub">4. ONs de la misma empresa que rinden más por el mismo plazo</h4>
     <p class="small mute">Si tenés la primera, podés pasarte a la segunda: misma empresa, plazo igual o más corto y más tasa.</p>
     <div class="scroll"><table id="arbOn"><thead><tr><th>Salir de</th><th>Entrar en</th><th>Duración</th><th>TIR</th><th>Ganás</th><th>Lámina de la nueva</th></tr></thead><tbody></tbody></table></div>
    </div>
@@ -229,7 +234,7 @@ h4.sub{margin:18px 0 4px;font-size:15px}
   <p class="small mute">Precio por cada 100 VN originales (precio sucio, como cotiza en BYMA). TIR efectiva anual.</p>
   <div class="scroll">
    <table id="tbl">
-    <thead><tr><th>Ticker</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Valor técnico</th><th>Cupón corrido</th><th>Residual</th><th>Cupón actual</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
+    <thead><tr><th>Ticker</th><th>Precio USD</th><th>Precio $</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Valor técnico</th><th>Cupón corrido</th><th>Residual</th><th>Cupón actual</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
     <tbody></tbody>
    </table>
   </div>
@@ -239,10 +244,10 @@ h4.sub{margin:18px 0 4px;font-size:15px}
 <section class="band">
  <div class="wrap">
   <h2>Obligaciones negociables en dólares</h2>
-  <p class="small mute">Precio por cada 100 VN en dólar MEP (versión D). Hacé clic en una ON para ver su flujo de fondos. <label style="display:inline-flex;flex-direction:row;align-items:center;gap:8px;margin-left:8px">Empresa <select id="onEmp"><option value="">Todas</option></select></label></p>
+  <p class="small mute">Precio por cada 100 VN en dólar MEP (versión D) y en pesos. El dólar implícito es precio en pesos ÷ precio en dólares: si da muy distinto al MEP, esa ON opera poco en pesos. Hacé clic en una ON para ver su flujo de fondos. <label style="display:inline-flex;flex-direction:row;align-items:center;gap:8px;margin-left:8px">Empresa <select id="onEmp"><option value="">Todas</option></select></label></p>
   <div class="scroll">
    <table id="ons">
-    <thead><tr><th>Ticker</th><th>Empresa</th><th>Calificación</th><th>Precio USD</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Cupón</th><th>Lámina mín.</th><th>Ley</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
+    <thead><tr><th>Ticker</th><th>Empresa</th><th>Calificación</th><th>Precio USD</th><th>Precio $</th><th>Dólar implícito</th><th>TIR</th><th>Dur. mod.</th><th>Paridad</th><th>Cupón</th><th>Lámina mín.</th><th>Ley</th><th>Próximo pago</th><th>Vencimiento</th></tr></thead>
     <tbody></tbody>
    </table>
   </div>
@@ -500,6 +505,7 @@ function renderTable(){
   const a=analyze(b,priceOf(b.t),s);b.a=a;
   return `<tr data-t="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t} <span class="tag">${b.ley}</span></td>
   <td><input inputmode="decimal" data-p="${b.t}" value="${n2(priceOf(b.t))}" aria-label="Precio ${b.t}"></td>
+  <td>${SOBARS[b.t]?'$ '+n2(SOBARS[b.t],0):'<span class="mute">–</span>'}</td>
   <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td>
   <td>${a?n2(a.vt):'–'}</td><td>${a?n2(a.acc,3):'–'}</td><td>${a?n2(a.res):'–'}</td><td>${a?pct(a.rate,3):'–'}</td>
   <td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.k])}</td></tr>`}).join('');
@@ -626,6 +632,7 @@ function renderONs(){const s=liq(),emp=$('#onEmp').value;
  $('#ons tbody').innerHTML=ONS.filter(b=>!emp||b.on.e===emp).map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);
   return `<tr data-on="${b.t}" class="${b.t===sel?'sel':''}"><td class="tk">${b.t}</td><td>${esc(b.on.e)}</td><td>${CALIF[b.on.e]?`<span class="calif">${CALIF[b.on.e]}</span>`:'<span class="mute">a confirmar</span>'}</td>
   <td><input inputmode="decimal" data-p="${b.t}" value="${n2(P)}" aria-label="Precio ${b.t}"></td>
+  <td>${ONSARS[b.t]?'$ '+n2(ONSARS[b.t],0):'<span class="mute">–</span>'}</td><td>${ONSARS[b.t]&&P>0?'$ '+n2(ONSARS[b.t]/P,0):'<span class="mute">–</span>'}</td>
   <td class="pos">${a?pct(a.y):'–'}</td><td>${a?n2(a.md):'–'}</td><td>${a?pct(a.par,1):'–'}</td><td>${pct(b.on.r,2)}</td>
   <td>${b.on.lam?n2(b.on.lam,0):'<span class="mute">a confirmar</span>'}</td><td>${b.on.ley}</td><td>${a?fmtD(a.next.d):'–'}</td><td>${fmtD(MAT[b.t])}</td></tr>`}).join('');}
 
@@ -754,8 +761,21 @@ function renderEmpresas(){const box=$('#empBox');if(!EMPRESAS||!EMPRESAS.empresa
  ${e.vigilar?`<p class="small" style="margin-top:8px"><b>A mirar:</b> ${esc(e.vigilar)}</p>`:''}
  <p class="small mute" style="margin-top:6px">Próximo balance: ${esc(e.proximo||'–')}${ons?` · Sus ONs en la plataforma: ${ons}`:''}${e.fuente?` · Fuente: ${esc(e.fuente)}`:''}</p>`;}
 
-let SOBARS={};
+let SOBARS={},ONSARS={},CANJE={};
 function pvAt(a,y,s){return a.fut.reduce((t,f)=>t+f.tot/Math.pow(1+y,(f.d-s)/864e5/365),0)}
+function renderCanje(){const dir=$('#cjDir').value,M=Math.max(0,+String($('#cjMonto').value).replace(/\./g,'').replace(',','.')||0);
+ const liqL=m=>m>=1e6?['Alta','pos']:m>=1e5?['Media','']:['Baja','neg'];
+ const rows=Object.entries(CANJE).map(([t,o])=>{const C=o.c,Dd=o.d;if(!C||!Dd||!(C.p>0&&Dd.p>0))return null;
+  // cable→MEP: compro en C (pago la punta vendedora) y vendo en D (cobro la punta compradora); MEP→cable al revés
+  const pu=dir==='cd'?(C.v&&Dd.c?[C.v,Dd.c]:null):(Dd.v&&C.c?[Dd.v,C.c]:null);
+  const [pc,pv]=pu||(dir==='cd'?[C.p,Dd.p]:[Dd.p,C.p]);const k=pv/pc;
+  const m=Math.min(C.m||0,Dd.m||0);return{t,pc,pv,k,pu:!!pu,mc:C.m||0,md:Dd.m||0,l:liqL(m)}}).filter(Boolean).sort((a,b)=>b.k-a.k);
+ const de=dir==='cd'?'C':'D',a_=dir==='cd'?'D':'C';
+ $('#arbCj thead th:nth-child(2)').textContent=`Comprás (${de})`;$('#arbCj thead th:nth-child(3)').textContent=`Vendés (${a_})`;
+ const iAl=rows.findIndex(r=>r.l[0]==='Alta');
+ $('#arbCj tbody').innerHTML=rows.length?rows.map((r,i)=>`<tr><td class="tk">${r.t}${i===0?' <span class="small pos">mejor precio</span>':''}${i===iAl&&i!==0?' <span class="small pos">mejor con liquidez alta</span>':''}</td><td>US$ ${n2(r.pc,2)}</td><td>US$ ${n2(r.pv,2)}</td><td class="${r.k>=1?'pos':'neg'}">${r.k>=1?'+':'−'}${pct(Math.abs(r.k-1))}</td><td><b>US$ ${n2(M*r.k,0)}</b> ${a_}</td><td class="small">${n2(r.mc,0)} / ${n2(r.md,0)}</td><td class="${r.l[1]}">${r.l[0]}</td></tr>`).join(''):'<tr><td colspan="7">Los precios de los bonos en C se cargan con la próxima actualización automática, en horario de mercado.</td></tr>';
+ const sinP=rows.some(r=>!r.pu);
+ $('#cjNota').textContent=rows.length?`Por cada US$ ${n2(M,0)} ${de} que tenés. ${sinP?'Cuando no hay puntas de compra y venta se usa el último precio. ':'Calculado con las puntas de compra y venta (lo que pagarías y cobrarías ahora). '}No incluye comisiones. Operá las dos puntas en el mismo plazo de liquidación.`:'';}
 function renderArb(){const s=liq(),sg=v=>(v>=0?'+':'−')+pct(Math.abs(v));
  const A=t=>{const b=BONDS.find(x=>x.t===t);return b?analyze(b,priceOf(t),s):null};
  const ley=[['AL29','GD29'],['AL30','GD30'],['AL35','GD35'],['AE38','GD38'],['AL41','GD41']].map(([l,n])=>{const a=A(l),b=A(n);return a&&b?{l,n,a,b,d:a.y-b.y}:null}).filter(Boolean);
@@ -764,6 +784,7 @@ function renderArb(){const s=liq(),sg=v=>(v>=0?'+':'−')+pct(Math.abs(v));
   return `<tr><td class="tk">${o.l} / ${o.n}</td><td>${pct(o.a.y)}</td><td>${pct(o.b.y)}</td><td class="${o.d>0?'pos':'neg'}">${sg(o.d)}</td><td class="small">${lec}</td></tr>`}).join('');
  const mep=BONDS.map(b=>{const pa=SOBARS[b.t],pu=priceOf(b.t);return pa>0&&pu>0?{t:b.t,pa,pu,m:pa/pu}:null}).filter(Boolean).sort((x,y)=>x.m-y.m);
  $('#arbMep tbody').innerHTML=mep.length?mep.map((o,i)=>`<tr><td class="tk">${o.t}</td><td>$ ${n2(o.pa,2)}</td><td>US$ ${n2(o.pu,2)}</td><td><b>$ ${n2(o.m,2)}</b></td><td class="small ${i===0?'pos':i===mep.length-1?'neg':''}">${i===0?'el más barato para comprar dólares':i===mep.length-1?'el más caro: conviene para vender dólares':''}</td></tr>`).join(''):'<tr><td colspan="5">Los precios en pesos de los bonos se cargan con la próxima actualización automática.</td></tr>';
+ renderCanje();
  const on=ONS.map(b=>{const P=priceOf(b.t),a=analyze(b,P,s);return a&&a.y>0&&a.y<.3?{t:b.t,e:b.on.e,y:a.y,md:a.md,lam:b.on.lam}:null}).filter(Boolean),out=[];
  for(const x of on){let best=null;for(const z of on){if(z.e!==x.e||z.t===x.t)continue;if(z.md<=x.md+.25&&z.y>=x.y+.0075&&(!best||z.y>best.y))best=z}if(best)out.push({x,z:best,g:best.y-x.y})}
  out.sort((a,b)=>b.g-a.g);
@@ -882,7 +903,7 @@ $('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button
  $('#admMsg').textContent='Guardando…';const {error}=await sb.from('suscriptores').update(upd).eq('user_id',r.user_id);
  $('#admMsg').textContent=error?'Error: '+error.message:`Listo: ${r.email} actualizado.`;renderAdmin()});
 {const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
-for(const id of ['#exMonto','#exInf','#exDev','#rpDelta','#rpMonto','#rpOns','#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
+for(const id of ['#cjDir','#cjMonto','#exMonto','#exInf','#exDev','#rpDelta','#rpMonto','#rpOns','#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
 proRefresh();
 
@@ -893,6 +914,8 @@ fetch('https://silvioeduardogiraudo.github.io/Renta-Fija/prices.json?t='+Date.no
  if(j.a3500&&j.a3500.valor>0)A3500=+j.a3500.valor;for(const [t,v] of Object.entries(j.ars||{})){const q=PESOS.find(x=>x.t===t)||CER.find(x=>x.t===t);if(q&&v>0)q.p=+v;else if(EXTRA[t]&&v>0)EXTRA[t].P=+v;const tq=TAMARS.find(x=>x.t===t);if(tq&&v>0)tq.p=+v}
  if(j.cer&&Object.keys(j.cer).length)CERSER=j.cer;
  if(j.sobars)for(const [t,v] of Object.entries(j.sobars))if(v>0)SOBARS[t]=+v;
+ if(j.onsars)for(const [t,v] of Object.entries(j.onsars))if(v>0)ONSARS[t]=+v;
+ if(j.canje)CANJE=j.canje;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{});
