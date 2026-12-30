@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renta Fija · prueba local</title>
+<link rel="stylesheet" href="https://terminalabsoluta.com/app/fonts.css">
+<link rel="stylesheet" href="https://terminalabsoluta.com/app/app.css">
+</head>
+<body>
+<!-- Vista de prueba: abrí este archivo con doble clic para ver cómo queda tu rf.js antes de subirlo.
+     Usa los estilos de la Terminal y tus precios de prices.json. El plan Pro se prueba en la Terminal (necesita cuenta). -->
+<div id="app">
+  <header class="top"><div class="marca"><b>Terminal Absoluta</b><em>PRUEBA</em></div><span class="mut" style="margin-left:auto;font-size:12.5px">Vista de prueba de Renta Fija</span></header>
+  <section class="topv scroll" id="top-rf"></section>
+</div>
+<script>window.TA = {};</script>
+<script src="rf.js"></script>
+<script>window.TA_rf(location.hash.slice(1) || "usd");</script>
+</body>
+</html>
