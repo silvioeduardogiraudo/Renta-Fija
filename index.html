@@ -225,6 +225,26 @@ h4.sub{margin:18px 0 4px;font-size:15px}
     <p class="small mute">Montos aproximados, ya descontada la comisión de compra (0,6%). Para bonos y ONs en dólares, el cálculo supone reinvertir los cupones a la misma tasa. En CER, el monto final depende de la inflación real.</p>
    </div>
    <div class="pro" style="margin-top:20px">
+    <h3>¿Plazo fijo, caución, fondo o Lecap? Dónde rinden más tus pesos</h3>
+    <p class="small mute">Comparamos las tasas de los bancos, la caución, los fondos money market (donde invierten las billeteras como Mercado Pago o Ualá) y las letras del Tesoro que vencen cerca del plazo que elegís.</p>
+    <div class="row2">
+     <label>Monto ($)<input type="number" id="tsMonto" value="1000000" step="100000" min="0"></label>
+     <label>Plazo<select id="tsPlazo"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="180">180 días</option></select></label>
+    </div>
+    <div class="scroll"><table id="tsTbl"><thead><tr><th>#</th><th>Opción</th><th>Tipo</th><th>TNA</th><th>TEA</th><th>Ganás en el plazo</th><th>A tener en cuenta</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute" id="tsNota" style="margin-top:8px"></p>
+   </div>
+   <div class="pro" style="margin-top:20px">
+    <h3>Próximos pagos: quién paga y cuándo</h3>
+    <p class="small mute">Cupones y amortizaciones de todos los bonos soberanos y ONs en dólares, por cada 100 nominales. Los papeles que tenés cargados en Mi cartera aparecen marcados, con lo que vas a cobrar.</p>
+    <div class="row2">
+     <label>Mostrar<select id="pagDias"><option value="7">Esta semana</option><option value="15">Próximos 15 días</option><option value="30" selected>Próximos 30 días</option><option value="60">Próximos 60 días</option></select></label>
+     <label>Papeles<select id="pagQue"><option value="">Todos</option><option value="sob">Solo soberanos</option><option value="on">Solo ONs</option><option value="mia">Solo mi cartera</option></select></label>
+    </div>
+    <div class="scroll"><table id="pagTbl"><thead><tr><th>Fecha</th><th>Papel</th><th>Emisor</th><th>Interés</th><th>Amortización</th><th>Total c/100 VN</th><th>Rinde hoy</th><th>Vos cobrás</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute" id="pagNota" style="margin-top:8px"></p>
+   </div>
+   <div class="pro" style="margin-top:20px">
     <h3>Calculadora: precio ↔ TIR y sensibilidad</h3>
     <p class="small mute">Elegí un bono o una ON. Poné el precio al que lo comprarías y te dice qué TIR te queda, o poné la TIR que buscás y te dice a qué precio tenés que comprar. Abajo, cómo cambia el precio si la TIR sube o baja.</p>
     <div class="row2">
@@ -263,6 +283,8 @@ h4.sub{margin:18px 0 4px;font-size:15px}
      <button type="button" data-xls="tamar|TAMAR_y_duales">TAMAR y duales</button>
      <button type="button" data-xls="calMes|Mi_cartera_cobros">Mi cartera: cobros por mes</button>
      <button type="button" data-xls="fciTbl|Fondos_comunes">Fondos comunes</button>
+     <button type="button" data-xls="tsTbl|Tasas_plazo_fijo_y_Lecap">Plazo fijo, caución y Lecap</button>
+     <button type="button" data-xls="pagTbl|Proximos_pagos">Próximos pagos</button>
     </div>
     <p class="small mute" id="xlsMsg"></p>
    </div>
@@ -966,7 +988,37 @@ function bajarTabla(id,nombre){const t=$('#'+id);if(!t)return;const filas=[...t.
  const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;
  a.download=`${nombre}_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$('#xlsMsg').textContent='Listo: se descargó '+a.download+'.'}
 
-function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez();kcInit();renderCalc();renderFCI()}
+
+/* ---- tasas: plazo fijo, caución, money market y Lecap ---- */
+let TASAS=null;
+const tnaN=v=>{v=+v;if(!isFinite(v)||v<=0)return null;return v>1.5?v/100:v};
+function renderTasas(){const M=Math.max(0,+$('#tsMonto').value||0),D_=+$('#tsPlazo').value,s=liq(),rows=[];
+ const tea=t=>Math.pow(1+t*D_/365,365/D_)-1,gan=t=>M*t*D_/365;
+ if(TASAS&&TASAS.pf){const pf=TASAS.pf.map(x=>({e:x.e,t:tnaN(x.c)||tnaN(x.n),nc:!tnaN(x.c)})).filter(x=>x.t).sort((a,b)=>b.t-a.t).slice(0,6);
+  for(const x of pf)rows.push({o:x.e,ti:'Plazo fijo',t:x.t,n:(x.nc?'Tasa para no clientes. ':'Tasa para clientes. ')+'Garantizado hasta el tope de SEDESA. No se puede retirar antes.'})}
+ if(TASAS&&TASAS.cau&&TASAS.cau.length){const c=TASAS.cau.map(x=>({p:+x.p,t:tnaN(x.t)})).filter(x=>x.t).sort((a,b)=>Math.abs(a.p-D_)-Math.abs(b.p-D_))[0];
+  if(c)rows.push({o:`Caución colocadora a ${c.p} día${c.p>1?'s':''}`,ti:'Caución',t:c.t,n:(c.p<D_?'Hay que renovarla al vencer, a la tasa de ese día. ':'')+'Se hace desde el broker, garantizada por BYMA.'})}
+ if(FCI&&FCI.fondos&&FCI.fondos.mm){const mm=FCI.fondos.mm.filter(f=>f.m==='ARS'&&f.r30!=null&&f.d30>0).map(f=>({...f,t:f.r30*365/f.d30})).sort((a,b)=>b.t-a.t)[0];
+  if(mm)rows.push({o:mm.f,ti:'Fondo money market',t:mm.t,n:'Rescate en el día. La tasa cambia todos los días (es lo que rindió los últimos 30). Las billeteras invierten en fondos como este.'})}
+ const lec=PESOS.map(p=>{const d=Math.round((p.v-s)/864e5),F=vf[p.t]??p.f,P=pp[p.t]??p.p;return F>0&&P>0&&d>0?{t:p.t,tipo:p.tipo,d,r:(F/P-1)*365/d}:null}).filter(Boolean).sort((a,b)=>Math.abs(a.d-D_)-Math.abs(b.d-D_)).slice(0,2);
+ for(const l of lec)rows.push({o:l.t,ti:l.tipo||'Letra',t:l.r,n:`Vence en ${l.d} días. Tasa fija asegurada hasta el vencimiento; si vendés antes, cobrás el precio de ese día.`});
+ rows.sort((a,b)=>b.t-a.t);
+ $('#tsTbl tbody').innerHTML=rows.length?rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.o)}${i===0?' <span class="small pos">la mejor tasa</span>':''}</td><td>${r.ti}</td><td><b>${pct(r.t)}</b></td><td>${pct(tea(r.t))}</td><td>$ ${n2(gan(r.t),0)}</td><td class="small">${r.n}</td></tr>`).join(''):'<tr><td colspan="7">Las tasas se cargan con la próxima actualización automática.</td></tr>';
+ $('#tsNota').textContent=`Ganancia estimada a ${D_} días con la TNA de hoy, sin comisiones ni impuestos. Plazo fijo: tasa para $100.000 a 30 días informada al BCRA (puede variar según monto y plazo). Caución: IOL. Fuentes: BCRA y CNV, vía ArgentinaDatos.`}
+
+/* ---- próximos pagos de todo el mercado ---- */
+function renderPagos(){const s=liq(),dias=+$('#pagDias').value,que=$('#pagQue').value,hasta=new Date(+s+dias*864e5),mios={};
+ for(const c of (CAL||[]))mios[c.t]=(mios[c.t]||0)+(+c.n||0);
+ const L=[];for(const b of [...BONDS.map(x=>({b:x,sob:true})),...ONS.map(x=>({b:x,sob:false}))]){
+  if(que==='sob'&&!b.sob||que==='on'&&b.sob||que==='mia'&&!mios[b.b.t])continue;
+  const a=analyze(b.b,priceOf(b.b.t),s);if(!a)continue;
+  for(const f of a.fut)if(f.d>=s&&f.d<=hasta)L.push({d:f.d,t:b.b.t,e:b.sob?'Tesoro Nacional':b.b.on.e,cup:f.cup,am:f.am,tot:f.tot,y:a.y,n:mios[b.b.t]||0})}
+ L.sort((x,y)=>x.d-y.d||x.t.localeCompare(y.t));
+ $('#pagTbl tbody').innerHTML=L.length?L.map(r=>`<tr${r.n?' class="sel"':''}><td>${fmtD(r.d)}</td><td class="tk">${r.t}${r.n?' <span class="small pos">en tu cartera</span>':''}</td><td>${esc(r.e)}</td><td>${n2(r.cup,3)}</td><td>${n2(r.am,3)}</td><td><b>${n2(r.tot,3)}</b></td><td>${pct(r.y)}</td><td>${r.n?'US$ '+n2(r.tot*r.n/100,2):'–'}</td></tr>`).join(''):'<tr><td colspan="8">No hay pagos en ese período.</td></tr>';
+ const tot=L.reduce((s_,r)=>s_+(r.n?r.tot*r.n/100:0),0);
+ $('#pagNota').textContent=`${L.length} pago${L.length===1?'':'s'} en los próximos ${dias} días.`+(tot>0?` Vos cobrás en total US$ ${n2(tot,2)} según Mi cartera.`:'')+' Para cobrar un pago tenés que tener el papel antes de la fecha de corte (normalmente 1 o 2 días hábiles antes del pago).'}
+
+function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez();kcInit();renderCalc();renderFCI();renderTasas();renderPagos()}
 async function renderAdmin(){const {data:adm}=await sb.rpc('es_admin');$('#adminBox').hidden=!adm;$('#pasteBox').hidden=!adm;if(!adm)return;
  const {data:rows,error}=await sb.from('suscriptores').select('user_id,email,plan,activo,vence,creado').order('creado',{ascending:false});
  if(error){$('#admMsg').textContent='No se pudo leer la lista: '+error.message;return}
@@ -993,6 +1045,8 @@ $('#admTbl').addEventListener('click',async e=>{const b=e.target.closest('button
 for(const id of ['#cjDir','#cjMonto','#exMonto','#exInf','#exDev','#rpDelta','#rpMonto','#rpOns','#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
 $('#kcT').addEventListener('change',kcReset);$('#kcModo').addEventListener('change',kcReset);$('#kcV').addEventListener('input',()=>{kcTocado=true;renderCalc()});$('#kcMonto').addEventListener('input',renderCalc);
 for(const id of ['#fciTipo','#fciMon','#fciQ','#fciMonto','#fciObj','#fciPerf'])$(id).addEventListener('input',renderFCI);
+for(const id of ['#tsMonto','#tsPlazo'])$(id).addEventListener('input',renderTasas);
+for(const id of ['#pagDias','#pagQue'])$(id).addEventListener('input',renderPagos);
 $('#xlsBtns').addEventListener('click',e=>{const b=e.target.closest('[data-xls]');if(!b)return;const [id,n]=b.dataset.xls.split('|');bajarTabla(id,n)});
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
 proRefresh();
@@ -1007,6 +1061,7 @@ fetch('https://silvioeduardogiraudo.github.io/Renta-Fija/prices.json?t='+Date.no
  if(j.onsars)for(const [t,v] of Object.entries(j.onsars))if(v>0)ONSARS[t]=+v;
  if(j.canje)CANJE=j.canje;
  if(j.fci)FCI=j.fci;
+ if(j.tasas)TASAS=j.tasas;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{});

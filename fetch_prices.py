@@ -167,6 +167,35 @@ def fci(prev):
         return prev
     return {"fecha": fecha, "calc": ahora.isoformat(), "fondos": out}
 
+def tasas(prev):
+    """Plazo fijo por banco y cauciones en pesos (ArgentinaDatos). Se recalcula cada 3 horas como mucho."""
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    if prev and prev.get("calc"):
+        try:
+            if (ahora - datetime.datetime.fromisoformat(prev["calc"])).total_seconds() < 3 * 3600:
+                return prev
+        except Exception:
+            pass
+    out = {"calc": ahora.isoformat()}
+    try:
+        r = requests.get("https://api.argentinadatos.com/v1/finanzas/tasas/plazoFijo", timeout=30)
+        if r.status_code == 200:
+            out["pf"] = [{"e": x.get("entidad"), "c": x.get("tnaClientes"), "n": x.get("tnaNoClientes")}
+                         for x in r.json() if x.get("entidad") and (x.get("tnaClientes") or x.get("tnaNoClientes"))]
+    except Exception as e:
+        print("Plazo fijo error:", e)
+    try:
+        r = requests.get("https://api.argentinadatos.com/v1/finanzas/cauciones/ars", timeout=30)
+        if r.status_code == 200:
+            out["cau"] = [{"p": x.get("plazo"), "t": x.get("tasaActual"), "f": x.get("fechaOperacion")}
+                          for x in r.json() if x.get("plazo") and x.get("tasaActual")]
+    except Exception as e:
+        print("Cauciones error:", e)
+    print("Tasas:", len(out.get("pf", [])), "bancos,", len(out.get("cau", [])), "plazos de caución")
+    if not out.get("pf") and not out.get("cau"):
+        return prev
+    return out
+
 def serie_bcra(var, nombre, atras=40, adelante=40):
     """Serie de una variable del BCRA (30 = CER, 5 = dólar mayorista Com. A 3500)."""
     hoy = datetime.date.today()
@@ -226,11 +255,19 @@ def main():
     except Exception:
         fci_prev = None
     try:
+        tasas_prev = json.load(open("prices.json")).get("tasas")
+    except Exception:
+        tasas_prev = None
+    try:
+        ts = tasas(tasas_prev)
+    except Exception as e:
+        print("Tasas error:", e); ts = tasas_prev
+    try:
         fondos = fci(fci_prev)
     except Exception as e:
         print("FCI error:", e); fondos = fci_prev
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars, "onsars": onsars, "canje": cj, "fci": fondos}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars, "onsars": onsars, "canje": cj, "fci": fondos, "tasas": ts}, f, indent=1)
     guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol)
 
 def guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol):
