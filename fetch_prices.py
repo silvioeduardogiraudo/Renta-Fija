@@ -60,6 +60,113 @@ def canje(tk):
     print("Canje C/D:", len(out), "bonos")
     return out
 
+FCI_CATS = {"mm": "mercadoDinero", "rf": "rentaFija", "rm": "rentaMixta", "rv": "rentaVariable"}
+FCI_API = "https://api.argentinadatos.com/v1/finanzas/fci"
+
+def _fci_lista(cat, fecha):
+    try:
+        r = requests.get(f"{FCI_API}/{cat}/{fecha}", timeout=25)
+        if r.status_code == 200 and isinstance(r.json(), list) and r.json():
+            return r.json()
+    except Exception as e:
+        print("FCI", cat, fecha, "error:", e)
+    return None
+
+def _fci_atras(cat, f0, dias):
+    """Lista del primer día con datos, yendo para atrás desde f0 - dias."""
+    for k in range(0, 8):
+        d = f0 - datetime.timedelta(days=dias + k)
+        l = _fci_lista(cat, d.strftime("%Y/%m/%d"))
+        if l:
+            return l, (f0 - d).days
+    return None, None
+
+def _norm(s):
+    return "".join(ch for ch in str(s).lower() if ch.isalnum())
+
+def _fci_detalles():
+    """Ficha de cada fondo: administradora, benchmark, horizonte, moneda, plazo de rescate, honorarios."""
+    try:
+        r = requests.get(f"{FCI_API}/fondos", timeout=60)
+        if r.status_code != 200:
+            print("FCI detalles", r.status_code); return {}
+        j = r.json()
+        lst = j.get("fondos", j) if isinstance(j, dict) else j
+        out = {}
+        for x in lst or []:
+            n = x.get("nombre")
+            if not n:
+                continue
+            h = x.get("honorarios") or {}
+            out[_norm(n)] = {"adm": x.get("administradora") or "", "bench": x.get("benchmark") or "",
+                             "hor": x.get("horizonte") or "", "dur": x.get("duracion") or "",
+                             "mon": x.get("moneda") or "", "liq": x.get("plazoLiquidacionDias"),
+                             "min": x.get("inversionMinima"), "fee": h.get("honorarioGerente"),
+                             "tipo": x.get("tipoRenta") or ""}
+        print("FCI detalles:", len(out), "fondos")
+        return out
+    except Exception as e:
+        print("FCI detalles error:", e)
+        return {}
+
+def fci(prev):
+    """Rendimientos de los fondos más grandes de cada tipo (CNV vía ArgentinaDatos).
+    Los valores de cuotaparte son diarios: se recalcula cada 3 horas como mucho."""
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    if prev and prev.get("calc") and prev.get("fondos"):
+        try:
+            if (ahora - datetime.datetime.fromisoformat(prev["calc"])).total_seconds() < 3 * 3600:
+                return prev
+        except Exception:
+            pass
+    out, fecha = {}, None
+    det = _fci_detalles()
+    for clave, cat in FCI_CATS.items():
+        ult = _fci_lista(cat, "ultimo")
+        if not ult:
+            continue
+        f0s = max(str(x.get("fecha", ""))[:10] for x in ult)
+        try:
+            f0 = datetime.date.fromisoformat(f0s)
+        except Exception:
+            continue
+        fecha = max(fecha or f0s, f0s)
+        l7, d7 = _fci_atras(cat, f0, 7)
+        l30, d30 = _fci_atras(cat, f0, 30)
+        v7 = {x["fondo"]: x.get("vcp") for x in (l7 or []) if x.get("fondo")}
+        v30 = {x["fondo"]: x.get("vcp") for x in (l30 or []) if x.get("fondo")}
+        filas = []
+        for x in ult:
+            n, v, pat = x.get("fondo"), x.get("vcp"), x.get("patrimonio") or 0
+            if not n or not v or v <= 0 or not v30.get(n):
+                continue
+            r30 = v / v30[n] - 1
+            if abs(r30) > 0.6:      # dato raro: se descarta
+                continue
+            r7 = v / v7[n] - 1 if v7.get(n) else None
+            d = det.get(_norm(n), {})
+            mon = str(d.get("mon", "")).upper()
+            if mon:
+                usd = ("USD" in mon) or ("DOL" in mon) or ("U$S" in mon)
+            else:
+                usd = any(k in n.lower() for k in ("dólar", "dolar", "usd", "u$s", "u$d", "dollar"))
+            fila = {"f": n, "m": "USD" if usd else "ARS", "r30": round(r30, 6), "d30": d30,
+                    "r7": round(r7, 6) if r7 is not None else None, "d7": d7, "pat": float(pat),
+                    "h": d.get("hor") or x.get("horizonte") or ""}
+            for k in ("adm", "bench", "dur", "liq", "min", "fee"):
+                if d.get(k) not in (None, ""):
+                    fila[k] = d[k]
+            filas.append(fila)
+        filas.sort(key=lambda z: -z["pat"])
+        ars = [z for z in filas if z["m"] == "ARS"][:60]
+        usdl = [z for z in filas if z["m"] == "USD"][:25]
+        out[clave] = ars + usdl
+        print("FCI", cat, len(ult), "fondos,", len(out[clave]), "guardados")
+    if not out:
+        print("FCI: sin datos, se conserva lo anterior")
+        return prev
+    return {"fecha": fecha, "calc": ahora.isoformat(), "fondos": out}
+
 def serie_bcra(var, nombre, atras=40, adelante=40):
     """Serie de una variable del BCRA (30 = CER, 5 = dólar mayorista Com. A 3500)."""
     hoy = datetime.date.today()
@@ -114,8 +221,16 @@ def main():
             dol = json.load(open("prices.json")).get("a3500")
         except Exception:
             dol = None
+    try:
+        fci_prev = json.load(open("prices.json")).get("fci")
+    except Exception:
+        fci_prev = None
+    try:
+        fondos = fci(fci_prev)
+    except Exception as e:
+        print("FCI error:", e); fondos = fci_prev
     with open("prices.json", "w") as f:
-        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars, "onsars": onsars, "canje": cj}, f, indent=1)
+        json.dump({"actualizado": ahora.strftime("%d/%m/%Y %H:%M"), "usd": usd, "ars": ars, "ons": ons, "cer": serie, "a3500": dol, "sobars": sobars, "onsars": onsars, "canje": cj, "fci": fondos}, f, indent=1)
     guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol)
 
 def guardar_historial(ahora, usd, ars, ons, sobars, onsars, dol):
