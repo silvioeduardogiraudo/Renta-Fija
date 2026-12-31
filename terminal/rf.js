@@ -196,6 +196,9 @@ const HTML = `<div class="rf">
         <li><i>▲</i><span><b>Arbitrajes:</b> ley argentina o Nueva York, dólar MEP y ONs de la misma empresa</span></li>
         <li><i>▲</i><span><b>Simulador:</b> ¿qué pasa con tus bonos si el riesgo país sube o baja?</span></li>
         <li><i>▲</i><span><b>Liquidez por plazo:</b> dónde poner la plata para tenerla a tiempo</span></li>
+        <li><i>▲</i><span><b>Calculadora precio ↔ TIR</b> y sensibilidad de cada bono y ON</span></li>
+        <li><i>▲</i><span><b>Fondos comunes:</b> los que más rinden, money market, renta fija y más</span></li>
+        <li><i>▲</i><span><b>Descargas a Excel</b> de todas las tablas</span></li>
        </ul>
       </div>
       <div class="rf-acc" id="proAcc"></div>
@@ -205,7 +208,7 @@ const HTML = `<div class="rf">
      <p class="small mute" id="proWho"></p>
      <p class="rf-precio" id="proPrecio" hidden></p>
      <nav class="rf-chips" id="proChips" aria-label="Partes del plan Pro">
-      <button type="button" data-pc="car" class="on">Carteras recomendadas</button><button type="button" data-pc="emp">Empresas</button><button type="button" data-pc="cal">Mi cartera</button><button type="button" data-pc="al">Mis alertas</button><button type="button" data-pc="ex">¿Tasa fija, CER o dólar?</button><button type="button" data-pc="arb">Arbitrajes</button><button type="button" data-pc="rp">Riesgo país</button><button type="button" data-pc="lq">Liquidez</button><button type="button" data-pc="adm" hidden>Administrar</button>
+      <button type="button" data-pc="car" class="on">Carteras recomendadas</button><button type="button" data-pc="emp">Empresas</button><button type="button" data-pc="cal">Mi cartera</button><button type="button" data-pc="al">Mis alertas</button><button type="button" data-pc="ex">¿Tasa fija, CER o dólar?</button><button type="button" data-pc="arb">Arbitrajes</button><button type="button" data-pc="rp">Riesgo país</button><button type="button" data-pc="lq">Liquidez</button><button type="button" data-pc="calc">Calculadora</button><button type="button" data-pc="fci">Fondos comunes</button><button type="button" data-pc="xls">Descargar a Excel</button><button type="button" data-pc="adm" hidden>Administrar</button>
      </nav>
      <div class="pro" data-pb="adm" id="adminBox" hidden>
       <h3>Administrar suscriptores</h3>
@@ -324,6 +327,48 @@ const HTML = `<div class="rf">
       </div>
       <div class="scroll"><table id="lqTbl"><thead><tr><th>Opción</th><th>Tipo</th><th>Vence</th><th>Días</th><th>Rinde (anual)</th><th>Cobrás aprox.</th><th>Queda libre</th></tr></thead><tbody></tbody></table></div>
       <p class="small mute" style="margin-top:8px">Montos aproximados, ya descontada la comisión de compra (0,6%). Para bonos y ONs en dólares, el cálculo supone reinvertir los cupones a la misma tasa. En CER, el monto final depende de la inflación real.</p>
+     </div>
+     <div class="pro" data-pb="calc" hidden>
+    <h3>Calculadora: precio ↔ TIR y sensibilidad</h3>
+    <p class="small mute">Elegí un bono o una ON. Poné el precio al que lo comprarías y te dice qué TIR te queda, o poné la TIR que buscás y te dice a qué precio tenés que comprar. Abajo, cómo cambia el precio si la TIR sube o baja.</p>
+    <div class="row2">
+     <label>Papel<select id="kcT"></select></label>
+     <label>Quiero calcular<select id="kcModo"><option value="p">la TIR, a partir de un precio</option><option value="y">el precio, a partir de una TIR</option></select></label>
+     <label><span id="kcLbl">Precio</span><input inputmode="decimal" id="kcV" style="width:120px"></label>
+     <label>Si invertís (USD)<input type="number" id="kcMonto" value="10000" step="1000" min="0"></label>
+    </div>
+    <p id="kcOut" style="margin:10px 0"></p>
+    <h4 class="rf-sub">Sensibilidad: el precio si la TIR se mueve</h4>
+    <div class="scroll"><table id="kcSens"><thead><tr><th>TIR</th><th>Cambio de TIR</th><th>Precio</th><th>Variación</th><th>Con tu monto</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute" style="margin-top:8px">Precio por cada 100 VN, con todos los pagos futuros del papel. La variación es contra el precio de arriba.</p>
+     </div>
+     <div class="pro" data-pb="fci" hidden>
+    <h3>Fondos comunes de inversión: dónde dejar la plata</h3>
+    <p class="small mute">Los fondos más grandes de cada tipo, ordenados por lo que rindieron en los últimos 30 días, con su objetivo, el plazo para el que conviene y el perfil de inversor. El rendimiento pasado no asegura el futuro: sirve para comparar.</p>
+    <div class="row2">
+     <label>Tipo<select id="fciTipo"><option value="mm">Money market (rescate inmediato)</option><option value="rf">Renta fija</option><option value="rm">Renta mixta</option><option value="rv">Renta variable</option></select></label>
+     <label>Moneda<select id="fciMon"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
+     <label>Objetivo<select id="fciObj"><option value="">Todos</option><option value="liq">Liquidez inmediata</option><option value="tasa">Ganarle al plazo fijo</option><option value="cer">Cubrirse de la inflación</option><option value="dl">Cubrirse del dólar oficial</option><option value="usd">Renta en dólares</option><option value="acc">Crecer con acciones</option></select></label>
+     <label>Perfil<select id="fciPerf"><option value="">Todos</option><option>Conservador</option><option>Moderado</option><option>Agresivo</option></select></label>
+     <label>Buscar<input id="fciQ" placeholder="fondo o administradora" style="width:200px"></label>
+     <label>Si invertís<input type="number" id="fciMonto" value="1000000" step="100000" min="0"></label>
+    </div>
+    <div class="scroll"><table id="fciTbl"><thead><tr><th>#</th><th>Fondo</th><th>Rinde 30 días (TNA)</th><th>Rinde 7 días (TNA)</th><th>En 30 días ganarías</th><th>Objetivo</th><th>Plazo sugerido</th><th>Perfil</th><th>Rescate</th><th>Patrimonio</th></tr></thead><tbody></tbody></table></div>
+    <p class="small mute" id="fciNota" style="margin-top:8px"></p>
+     </div>
+     <div class="pro" data-pb="xls" hidden>
+    <h3>Descargar a Excel</h3>
+    <p class="small mute">Bajá cualquier tabla con los precios y cálculos de este momento. El archivo se abre con Excel o Google Sheets.</p>
+    <div class="row2" id="xlsBtns" style="flex-wrap:wrap;gap:8px">
+     <button type="button" class="rf-b ghost" data-xls="tbl|Bonos_soberanos">Bonos soberanos</button>
+     <button type="button" class="rf-b ghost" data-xls="ons|ONs">Obligaciones negociables</button>
+     <button type="button" class="rf-b ghost" data-xls="pesos|Letras_tasa_fija">Letras y bonos a tasa fija</button>
+     <button type="button" class="rf-b ghost" data-xls="cer|Bonos_CER">Bonos CER</button>
+     <button type="button" class="rf-b ghost" data-xls="tamar|TAMAR_y_duales">TAMAR y duales</button>
+     <button type="button" class="rf-b ghost" data-xls="calMes|Mi_cartera_cobros">Mi cartera: cobros por mes</button>
+     <button type="button" class="rf-b ghost" data-xls="fciTbl|Fondos_comunes">Fondos comunes</button>
+    </div>
+    <p class="small mute" id="xlsMsg"></p>
      </div>
     </div>
    </div>
@@ -967,7 +1012,52 @@ $('#alAdd').addEventListener('click',async()=>{const t=$('#alT').value,tipo=$('#
 $('#alTbl').addEventListener('click',async e=>{const on=e.target.dataset.alon,del=e.target.dataset.aldel;if(!sb)return;
  if(on)await sb.from('rf_alertas').update({activa:true,cumplida_en:null,precio_cumplida:null}).eq('id',on);
  if(del)await sb.from('rf_alertas').delete().eq('id',del);if(on||del)alLoad()});
-function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez()}
+
+/* ---- calculadora precio ↔ TIR ---- */
+const kcB=t=>BONDS.find(x=>x.t===t)||ONS.find(x=>x.t===t);let kcTocado=false;
+function kcInit(){const sel=$('#kcT');if(sel.options.length)return;const og=(l,a)=>a.length?`<optgroup label="${l}">${a.map(t=>`<option>${t}</option>`).join('')}</optgroup>`:'';
+ sel.innerHTML=og('Bonos soberanos',BONDS.map(b=>b.t))+og('Obligaciones negociables',ONS.map(b=>b.t));if(BONDS.some(b=>b.t==='GD30'))sel.value='GD30';kcReset()}
+function kcReset(){const t=$('#kcT').value;if(!t)return;const b=kcB(t),s=liq(),P=priceOf(t),a=analyze(b,P,s),m=$('#kcModo').value;
+ kcTocado=false;$('#kcLbl').textContent=m==='p'?'Precio (c/100 VN)':'TIR buscada (%)';$('#kcV').value=m==='p'?n2(P,2):(a?n2(a.y*100,2):'');renderCalc()}
+function renderCalc(){const t=$('#kcT').value;if(!t)return;const b=kcB(t),s=liq(),P0=priceOf(t),a0=analyze(b,P0,s);
+ if(!a0){$('#kcOut').textContent='No hay datos para este papel.';$('#kcSens tbody').innerHTML='';return}
+ if(!kcTocado)$('#kcV').value=$('#kcModo').value==='p'?n2(P0,2):n2(a0.y*100,2);
+ const v=parseNum($('#kcV').value),M=Math.max(0,+$('#kcMonto').value||0);let P=P0;
+ if($('#kcModo').value==='p'){if(v>0)P=v}else if(isFinite(v))P=pvAt(a0,v/100,s);
+ const a=analyze(b,P,s);if(!a){$('#kcOut').textContent='Revisá el valor ingresado.';return}
+ const dv=P/P0-1,sg=x=>(x>=0?'+':'−')+pct(Math.abs(x));
+ $('#kcOut').innerHTML=`<b>${t}</b> a <b>US$ ${n2(P,2)}</b> → TIR <b class="pos">${pct(a.y)}</b> · duración ${n2(a.md)} · paridad ${pct(a.par,1)} · valor técnico ${n2(a.vt)}`+
+  (Math.abs(dv)>1e-6?` · <span class="${dv>0?'neg':'pos'}">${sg(dv)} contra el precio de hoy (${n2(P0,2)})</span>`:' · <span class="mute">precio de hoy</span>');
+ $('#kcSens tbody').innerHTML=[-3,-2,-1,-.5,0,.5,1,2,3].map(d=>{const y=a.y+d/100,Pd=pvAt(a,y,s),vv=Pd/P-1;
+  return `<tr${d===0?' class="sel"':''}><td>${pct(y)}</td><td>${d===0?'hoy':(d>0?'+':'−')+n2(Math.abs(d),d%1?1:0)+' pp'}</td><td>${n2(Pd,2)}</td><td class="${vv>0?'pos':vv<0?'neg':''}">${d===0?'–':sg(vv)}</td><td>${d===0?'–':(vv>=0?'+':'−')+'US$ '+n2(Math.abs(M*vv),0)}</td></tr>`}).join('')}
+
+/* ---- fondos comunes de inversión ---- */
+let FCI=null;
+const FCI_OBJ={liq:'Liquidez inmediata',tasa:'Ganarle al plazo fijo',cer:'Cubrirse de la inflación',dl:'Cubrirse del dólar oficial',usd:'Renta en dólares',acc:'Crecer con acciones',mix:'Combinar renta fija y acciones'};
+function fciObj(f,tipo){const t=((f.bench||'')+' '+f.f).toLowerCase();
+ if(tipo==='mm')return 'liq';if(tipo==='rv')return 'acc';if(f.m==='USD')return 'usd';
+ if(/cer|inflaci|uva/.test(t))return 'cer';if(/linked|a3500|a 3500|com\.? ?a|devaluaci|tipo de cambio/.test(t))return 'dl';
+ if(tipo==='rm')return 'mix';return 'tasa'}
+function fciHor(f,tipo){const h=((f.h||'')+' '+(f.dur||'')).toLowerCase();if(tipo==='mm')return 'c';if(/largo/.test(h))return 'l';if(/medi/.test(h))return 'm';if(/corto/.test(h))return 'c';return tipo==='rv'?'l':tipo==='rm'?'m':'c'}
+function fciPlazo(f,tipo){const h=fciHor(f,tipo);return tipo==='mm'?'Desde 1 día':h==='c'?'1 a 6 meses':h==='m'?'6 meses a 2 años':'Más de 2 años'}
+function fciPerfil(f,tipo){const h=fciHor(f,tipo);if(tipo==='mm')return 'Conservador';if(tipo==='rv')return 'Agresivo';if(tipo==='rm')return h==='l'?'Agresivo':'Moderado';return h==='c'?'Conservador':h==='m'?'Moderado':'Agresivo'}
+function fciResc(f,tipo){const d=f.liq;if(d===0||d==='0')return 'En el día';if(d>0)return `${d} día${d>1?'s':''} hábil${d>1?'es':''}`;return tipo==='mm'?'En el día':'–'}
+function renderFCI(){const tb=$('#fciTbl tbody');if(!FCI||!FCI.fondos){tb.innerHTML='<tr><td colspan="10">Los datos de fondos se cargan con la próxima actualización automática.</td></tr>';$('#fciNota').textContent='';return}
+ const tipo=$('#fciTipo').value,mon=$('#fciMon').value,q=$('#fciQ').value.trim().toLowerCase(),M=Math.max(0,+$('#fciMonto').value||0),ob=$('#fciObj').value,pf=$('#fciPerf').value;
+ const tna=(r,d)=>r!=null&&d>0?r*365/d:null;
+ const L=(FCI.fondos[tipo]||[]).filter(f=>f.m===mon&&(!q||(f.f+' '+(f.adm||'')).toLowerCase().includes(q))&&(!ob||fciObj(f,tipo)===ob)&&(!pf||fciPerfil(f,tipo)===pf)).map(f=>({...f,t30:tna(f.r30,f.d30),t7:tna(f.r7,f.d7)})).filter(f=>f.t30!=null).sort((a,b)=>b.t30-a.t30).slice(0,30);
+ const S=mon==='USD'?'US$ ':'$ ';
+ tb.innerHTML=L.length?L.map((f,i)=>`<tr><td>${i+1}</td><td>${esc(f.f)}${f.adm?`<br><span class="small mute">${esc(f.adm)}</span>`:''}${f.fee!=null&&f.fee!==''?`<br><span class="small mute">Honorarios: ${isFinite(+f.fee)?n2(+f.fee,2):esc(String(f.fee))}% anual</span>`:''}</td><td class="${f.t30>=0?'pos':'neg'}"><b>${pct(f.t30)}</b></td><td>${f.t7!=null?pct(f.t7):'–'}</td><td>${S}${n2(M*f.r30*30/f.d30,0)}</td><td class="small">${FCI_OBJ[fciObj(f,tipo)]}${f.bench?`<br><span class="mute">${esc(String(f.bench))}</span>`:''}</td><td class="small">${fciPlazo(f,tipo)}</td><td class="small">${fciPerfil(f,tipo)}</td><td class="small">${fciResc(f,tipo)}</td><td>${S}${f.pat>=1e9?n2(f.pat/1e9,1)+' mil M':n2(f.pat/1e6,0)+' M'}</td></tr>`).join(''):'<tr><td colspan="10">No hay fondos con ese filtro.</td></tr>';
+ $('#fciNota').textContent=`Valores de cuotaparte al ${FCI.fecha?FCI.fecha.split('-').reverse().join('/'):'–'} (fuente: CNV, vía ArgentinaDatos). TNA = rendimiento del período llevado a un año. "En 30 días ganarías" repite el rendimiento de los últimos 30 días: es una referencia, no una promesa. Objetivo, plazo sugerido y perfil son una guía armada a partir del tipo de fondo, su horizonte y su benchmark: no reemplazan el reglamento ni tu perfil de inversor. Antes de suscribir mirá el reglamento, las comisiones y el plazo de rescate.`}
+
+/* ---- descargas a Excel (CSV) ---- */
+function bajarTabla(id,nombre){const t=$('#'+id);if(!t)return;const filas=[...t.querySelectorAll('tr')].filter(tr=>tr.children.length>1||tr.closest('thead'));
+ if(filas.length<2){$('#xlsMsg').textContent='Esa tabla todavía está vacía: abrí primero su sección para que se cargue.';return}
+ const csv=filas.map(tr=>[...tr.children].map(td=>{const i=td.querySelector('input');const v=(i?i.value:td.textContent).trim().replace(/\s+/g,' ');return '"'+v.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;
+ a.download=`${nombre}_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$('#xlsMsg').textContent='Listo: se descargó '+a.download+'.'}
+
+function renderPro(){if($('#proOk').hidden)return;renderAlertas();renderCarteras();renderEmpresas();renderCal();renderExpect();renderArb();renderRP();renderLiquidez();kcInit();renderCalc();renderFCI()}
 
 /* ---- administrar (solo Silvio y Gonza): altas por mail y contenido Pro ---- */
 let ADM_ROWS=[];
@@ -1010,6 +1100,9 @@ $('#adminBox').addEventListener('click',async e=>{const b=e.target.closest('butt
 $('#proChips').addEventListener('click',e=>{if(e.target.closest('[data-pc="adm"]'))$('#adminBox').hidden=false});
 {const d=new Date();d.setMonth(d.getMonth()+6);$('#lqFecha').value=d.toISOString().slice(0,10)}
 for(const id of ['#cjDir','#cjMonto','#exMonto','#exInf','#exDev','#rpDelta','#rpMonto','#rpOns','#empSel','#carPerfil','#carMonto','#lqMon','#lqMonto','#lqFecha','#lqInfl'])$(id).addEventListener('input',renderPro);
+$('#kcT').addEventListener('change',kcReset);$('#kcModo').addEventListener('change',kcReset);$('#kcV').addEventListener('input',()=>{kcTocado=true;renderCalc()});$('#kcMonto').addEventListener('input',renderCalc);
+for(const id of ['#fciTipo','#fciMon','#fciQ','#fciMonto','#fciObj','#fciPerf'])$(id).addEventListener('input',renderFCI);
+$('#xlsBtns').addEventListener('click',e=>{const b=e.target.closest('[data-xls]');if(!b)return;const [id,n]=b.dataset.xls.split('|');bajarTabla(id,n)});
 $('#carPerfil').addEventListener('change',renderPro);$('#lqMon').addEventListener('change',renderPro);
 
 /* ---- precios publicados por el robot de Silvio (prices.json, IOL) ---- */
@@ -1021,6 +1114,7 @@ function precios(){fetch(SITE+'prices.json?t='+Math.floor(Date.now()/3e5),{cache
  if(j.sobars)for(const [t,v] of Object.entries(j.sobars))if(v>0)SOBARS[t]=+v;
  if(j.onsars)for(const [t,v] of Object.entries(j.onsars))if(v>0)ONSARS[t]=+v;
  if(j.canje)CANJE=j.canje;
+ if(j.fci)FCI=j.fci;
  for(const [t,v] of Object.entries(j.ons||{}))if(v>0&&t in SAMPLE)SAMPLE[t]=+v;
  if(j.actualizado)PX_FECHA=String(j.actualizado);LIVE=true;all();
 }).catch(()=>{})}
